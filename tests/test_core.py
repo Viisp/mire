@@ -249,3 +249,23 @@ def test_layers_survive_save(tmp_path):
     s.save()
     s2 = Store(tmp_path / "c.json")
     assert len(s2.current.layers) == 1 and s2.current.gap == 3
+
+
+def test_appearance_applies_to_every_layer(qapp, tmp_path):
+    from mire import crosshairx
+    from mire.ui.editor import EditorPage
+    store = Store(tmp_path / "c.json")
+    store.profiles[0] = crosshairx.convert(SHARED_SAMPLE)
+    for layer in [store.profiles[0].layers[0]]:
+        layer["outline"] = False                       # profil enregistré avant la correction
+    store.profiles[0].outline = False
+    page = EditorPage(store)
+    page._set("outline", True)
+    page._set("color", "#00FF00")
+    page._set("opacity", 80)
+    ch = store.current
+    assert ch.outline and ch.layers[0]["outline"]
+    assert ch.color == "#00FF00" and ch.layers[0]["color"] == "#00FF00"
+    assert ch.opacity == 80 and ch.layers[0]["opacity"] == 80
+    page._set("length", 9)                             # la géométrie ne concerne que la première couche
+    assert ch.length == 9 and ch.layers[0]["length"] == 4

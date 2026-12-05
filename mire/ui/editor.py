@@ -11,6 +11,9 @@ from ..model import PRESETS, Crosshair, Store
 
 PANEL_W = 372
 
+# réglages d'apparence communs à toutes les couches ; la géométrie (longueur, écart...) ne touche que la première
+SHARED_FIELDS = ("color", "opacity", "outline", "outline_thickness", "outline_color")
+
 # (champ, minimum, maximum, unité)
 SLIDERS = {
     "length": (1, 60, " px"), "thickness": (1, 20, " px"), "gap": (0, 40, " px"), "rotation": (0, 90, "°"),
@@ -334,7 +337,11 @@ class EditorPage(QWidget):
     def _set(self, field, value, row=None, unit=""):
         if self._loading:
             return
-        setattr(self.store.current, field, value)
+        ch = self.store.current
+        setattr(ch, field, value)
+        if field in SHARED_FIELDS:            # l'apparence vaut pour toutes les couches d'un viseur importé
+            for layer in ch.layers:
+                layer[field] = value
         if row is not None:
             row.setValueText(f"{value}{unit}")
         self._after()
