@@ -1,7 +1,9 @@
 """Assemblage : fenêtre, overlay, raccourcis, zone de notification."""
 import ctypes
+import logging
 import sys
 from ctypes import wintypes
+from logging.handlers import RotatingFileHandler
 
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QAction
@@ -9,7 +11,7 @@ from PySide6.QtWidgets import QApplication
 
 from . import hotkeys, paths, startup
 from .app_shell import make_tray, set_identity, single_instance
-from .model import PRESETS, Store
+from .model import PRESETS, Store, data_dir
 from .overlay import Overlay
 from .ui import theme as T
 from .ui.confirm import ConfirmDialog
@@ -17,6 +19,30 @@ from .ui.toast import Toast
 from .ui.window import MainWindow
 
 APP_ID = "Tom.Mire"
+log = logging.getLogger("mire")
+
+
+def setup_logging():
+    """Journal dans %APPDATA%\\Mire\\mire.log : l'app tourne sans console, une erreur serait sinon invisible."""
+    handler = RotatingFileHandler(data_dir() / "mire.log", maxBytes=200_000, backupCount=1, encoding="utf-8")
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    log.setLevel(logging.INFO)
+    log.addHandler(handler)
+
+    def hook(kind, value, tb):
+        log.error("exception non gérée", exc_info=(kind, value, tb))
+
+    sys.excepthook = hook
+    if sys.stderr is None:                  # pythonw : pas de console, on envoie stderr dans le journal
+        class _ToLog:
+            def write(self, text):
+                if text.strip():
+                    log.error(text.rstrip())
+
+            def flush(self):
+                pass
+
+        sys.stderr = _ToLog()
 
 
 class Controller:
@@ -61,6 +87,10 @@ class Controller:
         app.primaryScreenChanged.connect(self.on_screens)
         self.register_hotkeys()
         self.overlay.refresh()
+        g = self.overlay.geometry()
+        log.info("démarrage : profil actif %d « %s » (%d profils), visible=%s, overlay %dx%d en %d,%d, écran %d",
+                 store.active, store.current.name, len(store.profiles), store.settings.visible,
+                 g.width(), g.height(), g.x(), g.y(), store.settings.monitor)
 
     # --- fenêtre ---
     def show_window(self):
@@ -182,6 +212,8 @@ class Controller:
 
 def run(argv=None) -> int:
     argv = list(sys.argv if argv is None else argv)
+    setup_logging()
+    log.info("lancement : %s", " ".join(argv))
     app = QApplication(argv)
     app.setApplicationName("Mire")
     app.setStyleSheet(T.QSS)
@@ -197,5 +229,6 @@ def run(argv=None) -> int:
     if not ("--cache" in argv or store.settings.start_hidden):
         ctl.show_window()
     code = app.exec()
+    log.info("arrêt (code %s), profil actif %d", code, store.active)
     del server
     return code
