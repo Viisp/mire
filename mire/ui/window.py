@@ -40,9 +40,9 @@ class NavItem(QWidget):
         p.setRenderHint(QPainter.Antialiasing, True)
         r = QRectF(self.rect())
         if self.active or self.underMouse():
-            p.setPen(QPen(QColor(T.LINE), 1) if self.active else Qt.NoPen)
+            p.setPen(Qt.NoPen)
             p.setBrush(QColor(T.RAISED if self.active else T.SURFACE))
-            p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
+            p.drawRoundedRect(r, 8, 8)
         color = T.TEXT if self.active else T.TEXT_2
         draw_icon(p, self.icon, QRectF(12, 10, 16, 16), color)
         p.setPen(QColor(color))
@@ -94,9 +94,9 @@ class ProfileList(QWidget):
             r = QRectF(0, i * (self.ROW + 2), self.width(), self.ROW)
             active = i == self.store.active
             if active or i == self._hover:
-                p.setPen(QPen(QColor(T.LINE), 1) if active else Qt.NoPen)
+                p.setPen(Qt.NoPen)
                 p.setBrush(QColor(T.RAISED if active else T.SURFACE))
-                p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
+                p.drawRoundedRect(r, 8, 8)
             p.setPen(QPen(QColor(255, 255, 255, 40), 1))
             p.setBrush(QColor(ch.color if ch.kind == "shape" else T.TEXT_3))
             p.drawEllipse(QRectF(r.x() + 14, r.center().y() - 4, 8, 8))
@@ -169,7 +169,7 @@ class Sidebar(QWidget):
         self.profiles.selected.connect(self.profileSelected)
         lay.addWidget(self.profiles)
         lay.addSpacing(12)
-        cat = button("Catalogue", "grid")
+        cat = button("Catalogue", "grid", "quiet")
         cat.setToolTip("Parcourir les réticules et importer un code")
         cat.clicked.connect(self.catalogueRequested)
         lay.addWidget(cat)
@@ -178,7 +178,7 @@ class Sidebar(QWidget):
         card = QWidget()
         card.setObjectName("card")
         card.setAttribute(Qt.WA_StyledBackground, True)
-        card.setStyleSheet(f"QWidget#card {{ background: {T.RAISED}; border: 1px solid {T.LINE}; border-radius: 12px; }}")
+        card.setStyleSheet(f"QWidget#card {{ background: {T.RAISED}; border: none; border-radius: 12px; }}")
         cl = QVBoxLayout(card)
         cl.setContentsMargins(14, 12, 14, 12)
         cl.setSpacing(8)
@@ -218,6 +218,7 @@ class MainWindow(QMainWindow):
     def __init__(self, store: Store):
         super().__init__()
         self.store = store
+        self._catalogue = None
         self.setWindowTitle("Mire")
         self.resize(1280, 760)
         self.setMinimumSize(1180, 680)
@@ -242,10 +243,13 @@ class MainWindow(QMainWindow):
         self.editor.changed.connect(self.sidebar.profiles.update)
 
     def open_catalogue(self):
-        from .catalogue_dialog import CatalogueDialog
-        dlg = CatalogueDialog(self)
-        dlg.chosen.connect(self.catalogueChosen)
-        dlg.exec()
+        if self._catalogue is None:
+            from .catalogue_dialog import CatalogueDialog
+            self._catalogue = CatalogueDialog(self)
+            self._catalogue.chosen.connect(self.catalogueChosen)
+        else:
+            self._catalogue.reset()
+        self._catalogue.exec()
 
     def show_page(self, i):
         self.pages.setCurrentIndex(i)

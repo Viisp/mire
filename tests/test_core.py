@@ -161,3 +161,91 @@ def test_catalogue_content():
     entries = catalogue.all_entries()
     assert len([e for e in entries if e[0] == "Joueurs"]) >= 50
     assert len({c.name for _, c in entries}) == len(entries)
+
+
+SHARED_SAMPLE = [  # modèle d'un lien de partage : barres gauche/droite écart 7, barres haut/bas écart 1
+    {"type": "model", "layer": {"size": 1}, "position": {"x": 0, "y": 0},
+     "dot": {"diameter": 2, "opacity": 0, "color": "#00FF00", "shape": "circle"},
+     "line": {"color": "#ff0000", "length": 5, "offset": 7, "opacity": 1, "rotation": 0, "thickness": 2,
+              "visible": ["left", "right"]},
+     "outline": {"color": "#000000", "opacity": 1, "thickness": 0}},
+    {"type": "model", "layer": {"size": 1}, "position": {"x": 0, "y": 0},
+     "dot": {"diameter": 0, "opacity": 0.01, "color": "#ff0045", "shape": "square"},
+     "line": {"color": "#ff0000", "length": 4, "offset": 1, "opacity": 1, "rotation": 0, "thickness": 2,
+              "visible": ["bottom", "top"]},
+     "outline": {"color": "#000000", "opacity": 1, "thickness": 0}},
+]
+
+
+def test_crosshairx_convert_layers(qapp):
+    import base64
+    import json
+    from mire import crosshairx
+    ch = crosshairx.convert(SHARED_SAMPLE)
+    assert len(ch.layers) == 1 and ch.outline                       # le contour est toujours dessiné (1 px minimum)
+    assert (ch.arm_left, ch.arm_right, ch.arm_top, ch.arm_bottom) == (True, True, False, False)
+    assert (ch.gap, ch.length, ch.color) == (3, 5, "#FF0000")        # écart total 7 -> bord intérieur à 3 px
+    assert ch.layers[0]["gap"] == 0 and ch.layers[0]["length"] == 4  # écart total 1 -> les deux barres se touchent
+    assert extent(ch) >= 10
+    # accepte aussi le modèle collé en base64 (sans remplissage final) ou en JSON
+    raw = json.dumps(SHARED_SAMPLE).encode()
+    b64 = base64.b64encode(raw).decode().rstrip("=")
+    assert len(crosshairx.parse_any(b64).layers) == 1
+    assert len(crosshairx.parse_any(json.dumps(SHARED_SAMPLE)).layers) == 1
+
+
+def test_crosshairx_matches_official_render(qapp):
+    """Compare, pixel par pixel, avec le SVG que dessine la page de partage officielle pour ce modèle."""
+    from PySide6.QtCore import QRectF
+    from PySide6.QtSvg import QSvgRenderer
+    from mire import crosshairx
+    n = 40
+    ref = QImage(n, n, QImage.Format_ARGB32)
+    ref.fill(0)
+    p = QPainter(ref)
+    QSvgRenderer(str(Path(__file__).with_name("official_shared.svg"))).render(p, QRectF(0, 0, n, n))
+    p.end()
+    mine = QImage(n, n, QImage.Format_ARGB32_Premultiplied)
+    mine.fill(0)
+    p = QPainter(mine)
+    paint_crosshair(p, crosshairx.convert(SHARED_SAMPLE), n / 2, n / 2)
+    p.end()
+
+    def kind(img, x, y):
+        c = img.pixelColor(x, y)
+        return "." if c.alpha() < 128 else ("R" if c.red() > 128 else "K")
+
+    diff = [(x, y) for x in range(n) for y in range(n) if kind(ref, x, y) != kind(mine, x, y)]
+    assert not diff, diff[:10]
+
+
+def test_odd_thickness_is_centered_on_the_middle_pixel(qapp):
+    ch = Crosshair(color="#00FF00", outline=False, length=3, thickness=1, gap=2)
+    img = _render(ch)
+    c = 32                                        # pixel central du trait : x = c
+    for dx in (-2, 2):                            # une branche de chaque côté, à 1 pixel vide du centre
+        assert img.pixelColor(c + dx, c).alpha() == 255
+    for dx in (-1, 1):
+        assert img.pixelColor(c + dx, c).alpha() == 0
+    assert img.pixelColor(c - 4, c).alpha() == 255 and img.pixelColor(c + 4, c).alpha() == 255
+    assert img.pixelColor(c - 5, c).alpha() == 0 and img.pixelColor(c + 5, c).alpha() == 0   # même longueur des deux côtés
+
+
+def test_crosshairx_inputs():
+    from mire import crosshairx
+    assert crosshairx.share_id("https://crosshairx.gg/s/nwle8m79xe") == "nwle8m79xe"
+    assert crosshairx.share_id("https://crosshairx.gg/fr/s/nwle8m79xe?x=1") == "nwle8m79xe"
+    assert crosshairx.share_id("nwle8m79xe") == "nwle8m79xe"
+    assert crosshairx.share_id("0;P;c;5") is None
+    with pytest.raises(crosshairx.ImportError_):
+        crosshairx.parse_any("")
+    ch = crosshairx.parse_any("0;P;c;5;h;0;0l;4;0o;2;0a;1;0f;0;1b;0")   # un code de réticule passe toujours
+
+
+def test_layers_survive_save(tmp_path):
+    from mire import crosshairx
+    s = Store(tmp_path / "c.json")
+    s.add(crosshairx.convert(SHARED_SAMPLE))
+    s.save()
+    s2 = Store(tmp_path / "c.json")
+    assert len(s2.current.layers) == 1 and s2.current.gap == 3

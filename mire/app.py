@@ -5,13 +5,14 @@ from ctypes import wintypes
 
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication
 
 from . import hotkeys, paths, startup
 from .app_shell import make_tray, set_identity, single_instance
 from .model import PRESETS, Store
 from .overlay import Overlay
 from .ui import theme as T
+from .ui.confirm import ConfirmDialog
 from .ui.toast import Toast
 from .ui.window import MainWindow
 
@@ -139,13 +140,9 @@ class Controller:
     def delete_profile(self):
         if len(self.store.profiles) <= 1:
             return
-        box = QMessageBox(self.window)
-        box.setWindowTitle("Supprimer le profil")
-        box.setText(f"Supprimer « {self.store.current.name} » ?")
-        yes = box.addButton("Supprimer", QMessageBox.AcceptRole)
-        box.addButton("Annuler", QMessageBox.RejectRole)
-        box.exec()
-        if box.clickedButton() is yes:
+        name = self.store.current.name
+        if ConfirmDialog.ask(self.window, "Supprimer ce profil ?",
+                             f"« {name} » sera supprimé de la liste. Cette action est définitive.", "Supprimer"):
             self.store.remove(self.store.active)
             self._profiles_changed()
 

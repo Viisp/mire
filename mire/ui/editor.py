@@ -1,13 +1,15 @@
 """Page « Viseur » : aperçu, modèles et réglages du profil actif."""
-from PySide6.QtCore import QRectF, Qt, Signal
-from PySide6.QtGui import QPainter, QPen, QColor
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt, Signal
 from PySide6.QtWidgets import (QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QScrollArea,
                                QVBoxLayout, QWidget)
 
 from . import theme as T
 from .preview import ArmPicker, PresetTile, Preview, SCENES
-from .widgets import ColorSwatch, Row, Segmented, Slider, Switch, button
+from .icons import make_icon
+from .widgets import Collapsible, ColorSwatch, Row, Segmented, Slider, Switch, button
 from ..model import PRESETS, Crosshair, Store
+
+PANEL_W = 372
 
 # (champ, minimum, maximum, unité)
 SLIDERS = {
@@ -24,24 +26,6 @@ LABELS = {
 }
 
 
-def _section(title):
-    wrap = QWidget()
-    lay = QVBoxLayout(wrap)
-    lay.setContentsMargins(0, 24, 0, 4)
-    lay.setSpacing(0)
-    lab = QLabel(title)
-    lab.setStyleSheet(f"color: {T.TEXT_3}; font-size: 12px;")
-    lay.addWidget(lab)
-    return wrap
-
-
-def _rule():
-    f = QFrame()
-    f.setFixedHeight(1)
-    f.setStyleSheet(f"background: {T.LINE_SOFT};")
-    return f
-
-
 class EditorPage(QWidget):
     changed = Signal()            # le viseur actif a été modifié
     nameChanged = Signal(str)
@@ -54,11 +38,11 @@ class EditorPage(QWidget):
         root.setContentsMargins(24, 24, 0, 0)
         root.setSpacing(0)
 
-        # --- colonne gauche : titre, aperçu, modèles ---
+        # --- colonne gauche : titre, aperçu, outils, modèles ---
         left = QVBoxLayout()
         left.setSpacing(16)
         head = QHBoxLayout()
-        head.setSpacing(8)
+        head.setSpacing(12)
         self.name = QLineEdit()
         self.name.setMaxLength(32)
         self.name.setMinimumWidth(120)
@@ -68,51 +52,71 @@ class EditorPage(QWidget):
                                 f"QLineEdit:focus {{ background: {T.SURFACE}; border-color: {T.TEXT_3}; }}")
         self.name.textEdited.connect(self._rename)
         head.addWidget(self.name, 1)
-        self.scene_pick = Segmented(SCENES, 0)
-        self.scene_pick.setFixedWidth(216)
-        self.scene_pick.changed.connect(self._scene)
-        head.addWidget(self.scene_pick)
-        self.zoom_pick = Segmented(["×2", "×4", "×8"], 1)
-        self.zoom_pick.setFixedWidth(108)
-        self.zoom_pick.changed.connect(self._zoom)
-        head.addWidget(self.zoom_pick)
+        self.edit_btn = button("Modifier le viseur", "sliders", "primary")
+        self.edit_btn.setFixedHeight(36)
+        self.edit_btn.setMinimumWidth(176)
+        self.edit_btn.clicked.connect(self.toggle_panel)
+        head.addWidget(self.edit_btn)
         left.addLayout(head)
 
         self.preview = Preview()
         left.addWidget(self.preview, 1)
 
+        tools = QHBoxLayout()
+        tools.setSpacing(12)
+        self.scene_pick = Segmented(SCENES, 0, flat=True)
+        self.scene_pick.setFixedWidth(216)
+        self.scene_pick.changed.connect(self._scene)
+        tools.addWidget(self.scene_pick)
+        tools.addStretch(1)
+        self.zoom_pick = Segmented(["×2", "×4", "×8"], 1, flat=True)
+        self.zoom_pick.setFixedWidth(108)
+        self.zoom_pick.changed.connect(self._zoom)
+        tools.addWidget(self.zoom_pick)
+        left.addLayout(tools)
+
+        row = QHBoxLayout()
+        row.setSpacing(4)
         presets_label = QLabel("Modèles")
         presets_label.setStyleSheet(f"color: {T.TEXT_3}; font-size: 12px;")
-        left.addWidget(presets_label)
-        grid = QGridLayout()
-        grid.setSpacing(8)
-        for i, preset in enumerate(PRESETS):
-            tile = PresetTile(preset)
+        presets_label.setFixedWidth(72)
+        row.addWidget(presets_label)
+        for preset in PRESETS:
+            tile = PresetTile(preset, compact=True)
+            tile.setToolTip(f"Appliquer le modèle « {preset.name} »")
             tile.clicked.connect(lambda p=preset: self._apply_preset(p))
-            grid.addWidget(tile, i // 4, i % 4)
-        grid.setColumnStretch(4, 1)
-        left.addLayout(grid)
-        left.addSpacing(24)
+            row.addWidget(tile)
+        row.addStretch(1)
+        left.addLayout(row)
+        left.addSpacing(16)
         root.addLayout(left, 1)
         root.addSpacing(24)
 
-        # --- colonne droite : réglages ---
-        side = QFrame()
-        side.setFixedWidth(372)
-        side.setStyleSheet(f"QFrame#side {{ border-left: 1px solid {T.LINE_SOFT}; background: {T.BG}; }}")
-        side.setObjectName("side")
-        side_lay = QVBoxLayout(side)
+        # --- panneau de réglages : replié au départ, s'ouvre avec « Modifier le viseur » ---
+        self.side = QFrame()
+        self.side.setObjectName("side")
+        self.side.setStyleSheet(f"QFrame#side {{ border-left: 1px solid {T.LINE_SOFT}; background: {T.BG}; }}")
+        self.side.setMinimumWidth(0)
+        self.side.setMaximumWidth(0)
+        self.side.hide()
+        side_lay = QVBoxLayout(self.side)
         side_lay.setContentsMargins(0, 0, 0, 0)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setFixedWidth(PANEL_W)
         body = QWidget()
         self.col = QVBoxLayout(body)
-        self.col.setContentsMargins(24, 0, 14, 24)
+        self.col.setContentsMargins(24, 16, 14, 24)
         self.col.setSpacing(0)
         scroll.setWidget(body)
         side_lay.addWidget(scroll)
-        root.addWidget(side)
+        root.addWidget(self.side)
+        self._anim = QPropertyAnimation(self.side, b"maximumWidth", self)
+        self._anim.setDuration(180)
+        self._anim.setEasingCurve(QEasingCurve.OutCubic)
+        self._anim.setEndValue(0)
+        self._anim.finished.connect(self._panel_settled)
 
         self.rows: dict[str, Row] = {}
         self._build_controls()
@@ -138,20 +142,23 @@ class EditorPage(QWidget):
 
     def _build_controls(self):
         c = self.col
-        c.addWidget(_section("Forme"))
         self.kind = Segmented(["Dessiné", "Image"], 0)
         self.kind.changed.connect(self._kind)
-        c.addSpacing(8)
         c.addWidget(self.kind)
+        self.layers_note = QLabel("")
+        self.layers_note.setWordWrap(True)
+        self.layers_note.setStyleSheet(f"color: {T.TEXT_3}; font-size: 12px; padding-top: 8px;")
+        c.addWidget(self.layers_note)
+        c.addSpacing(16)
 
         # -- dessiné --
         self.shape_box = QWidget()
         sb = QVBoxLayout(self.shape_box)
         sb.setContentsMargins(0, 0, 0, 0)
         sb.setSpacing(0)
-        sb.addWidget(_section("Branches"))
+        branches = Collapsible("Branches", open=True)
         arms_row = QHBoxLayout()
-        arms_row.setContentsMargins(0, 8, 0, 0)
+        arms_row.setContentsMargins(0, 4, 0, 8)
         self.arms = ArmPicker()
         self.arms.changed.connect(self._arms)
         arms_row.addWidget(self.arms)
@@ -159,56 +166,54 @@ class EditorPage(QWidget):
         hint.setWordWrap(True)
         hint.setStyleSheet(f"color: {T.TEXT_3}; font-size: 12px;")
         arms_row.addWidget(hint, 1)
-        sb.addLayout(arms_row)
-        sb.addSpacing(8)
+        branches.body.addLayout(arms_row)
         for f in ("length", "thickness", "gap", "rotation"):
-            self._slider(f, sb)
-        sb.addWidget(_section("Point central"))
-        self.dot = self._switch_row("Afficher", "dot", sb)
+            self._slider(f, branches.body)
+        sb.addWidget(branches)
+
+        dot = Collapsible("Point central")
+        self.dot = self._switch_row("Afficher", "dot", dot.body)
         self.dot_shape = Segmented(["Carré", "Rond"], 0)
         self.dot_shape.setFixedWidth(160)
         self.dot_shape.changed.connect(lambda i: self._set("dot_round", i == 1))
         self.rows["dot_round"] = Row("Forme", self.dot_shape)
-        sb.addWidget(self.rows["dot_round"])
-        self._slider("dot_size", sb)
-        sb.addWidget(_section("Cercle"))
-        self.ring = self._switch_row("Afficher", "ring", sb)
-        self._slider("ring_radius", sb)
-        self._slider("ring_thickness", sb)
+        dot.body.addWidget(self.rows["dot_round"])
+        self._slider("dot_size", dot.body)
+        sb.addWidget(dot)
+
+        ring = Collapsible("Cercle")
+        self.ring = self._switch_row("Afficher", "ring", ring.body)
+        self._slider("ring_radius", ring.body)
+        self._slider("ring_thickness", ring.body)
+        sb.addWidget(ring)
         c.addWidget(self.shape_box)
 
         # -- image --
-        self.image_box = QWidget()
-        ib = QVBoxLayout(self.image_box)
-        ib.setContentsMargins(0, 0, 0, 0)
-        ib.setSpacing(0)
-        ib.addWidget(_section("Image"))
+        self.image_box = Collapsible("Image", open=True)
         pick = QHBoxLayout()
-        pick.setContentsMargins(0, 8, 0, 0)
+        pick.setContentsMargins(0, 4, 0, 0)
         self.pick_btn = button("Choisir une image", "image")
         self.pick_btn.clicked.connect(self._choose_image)
         pick.addWidget(self.pick_btn)
         pick.addStretch(1)
-        ib.addLayout(pick)
+        self.image_box.body.addLayout(pick)
         self.image_name = QLabel("")
-        self.image_name.setStyleSheet(f"color: {T.TEXT_3}; font-size: 12px; padding-top: 8px;")
-        ib.addWidget(self.image_name)
-        ib.addSpacing(8)
-        self._slider("image_scale", ib)
+        self.image_name.setStyleSheet(f"color: {T.TEXT_3}; font-size: 12px; padding: 8px 0;")
+        self.image_box.body.addWidget(self.image_name)
+        self._slider("image_scale", self.image_box.body)
         c.addWidget(self.image_box)
 
         # -- apparence --
-        c.addWidget(_section("Apparence"))
+        look = Collapsible("Apparence", open=True)
         self.appearance_shape = QWidget()
         ab = QVBoxLayout(self.appearance_shape)
         ab.setContentsMargins(0, 0, 0, 0)
         ab.setSpacing(0)
         self.color = ColorSwatch()
         self.color.changed.connect(lambda v: self._set("color", v))
-        ab.addSpacing(8)
         ab.addWidget(Row("Couleur", self.color))
-        c.addWidget(self.appearance_shape)
-        self._slider("opacity", c)
+        look.body.addWidget(self.appearance_shape)
+        self._slider("opacity", look.body)
         self.outline_box = QWidget()
         ob = QVBoxLayout(self.outline_box)
         ob.setContentsMargins(0, 0, 0, 0)
@@ -218,21 +223,59 @@ class EditorPage(QWidget):
         self.outline_color = ColorSwatch("#000000")
         self.outline_color.changed.connect(lambda v: self._set("outline_color", v))
         ob.addWidget(Row("Couleur", self.outline_color))
-        c.addWidget(self.outline_box)
+        look.body.addWidget(self.outline_box)
+        c.addWidget(look)
 
         # -- position --
-        c.addWidget(_section("Position"))
-        c.addSpacing(8)
-        self._slider("offset_x", c)
-        self._slider("offset_y", c)
+        pos = Collapsible("Position")
+        self._slider("offset_x", pos.body)
+        self._slider("offset_y", pos.body)
         rec = QHBoxLayout()
         rec.setContentsMargins(0, 8, 0, 0)
         reset = button("Recentrer", "reset", "quiet")
         reset.clicked.connect(self._recenter)
         rec.addWidget(reset)
         rec.addStretch(1)
-        c.addLayout(rec)
+        pos.body.addLayout(rec)
+        c.addWidget(pos)
         c.addStretch(1)
+
+    # ------------------------------------------------------------------ panneau de réglages
+    def toggle_panel(self):
+        self.set_panel_open(not self.panel_open)
+
+    @property
+    def panel_open(self) -> bool:
+        return self._anim.endValue() == PANEL_W
+
+    def set_panel_open(self, v: bool, animate: bool = True):
+        self._anim.stop()
+        self.edit_btn.setText("Terminé" if v else "Modifier le viseur")
+        self.edit_btn.setStyleSheet(self._btn_style(v))
+        self.edit_btn.setIcon(make_icon("sliders", T.TEXT_2 if v else T.BG))
+        if v:
+            self.side.show()
+        if not animate:
+            self.side.setMaximumWidth(PANEL_W if v else 0)
+            self.side.setVisible(v)
+            self._anim.setEndValue(PANEL_W if v else 0)
+            return
+        self._anim.setStartValue(self.side.maximumWidth())
+        self._anim.setEndValue(PANEL_W if v else 0)
+        self._anim.start()
+
+    def _panel_settled(self):
+        if self._anim.endValue() == 0:
+            self.side.hide()
+
+    @staticmethod
+    def _btn_style(open_: bool) -> str:
+        base = "border-radius: 8px; padding: 0 16px; font-size: 13px;"
+        if open_:
+            return (f"QPushButton {{ background: {T.SURFACE}; color: {T.TEXT}; border: 1px solid {T.LINE}; {base} }}"
+                    f"QPushButton:hover {{ background: {T.RAISED}; border-color: {T.TEXT_3}; }}")
+        return (f"QPushButton {{ background: {T.TEXT}; color: {T.BG}; border: none; {base} }}"
+                f"QPushButton:hover {{ background: #FFFFFF; }}")
 
     # ------------------------------------------------------------------ lecture / écriture
     def load(self):
@@ -258,6 +301,10 @@ class EditorPage(QWidget):
                 ctl.setIndex(1 if v else 0)
         self.color.setColor(ch.color)
         self.outline_color.setColor(ch.outline_color)
+        n = len(ch.layers)
+        self.layers_note.setVisible(n > 0)
+        self.layers_note.setText(f"Ce viseur a {n} couche{'s' if n > 1 else ''} de plus (import). "
+                                 "Les réglages ci-dessous modifient la première.")
         self.image_name.setText(ch.image_path.replace("\\", "/").split("/")[-1] if ch.image_path else "Aucune image choisie")
         self._loading = False
         self._refresh_visibility()

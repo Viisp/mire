@@ -1,6 +1,6 @@
 """Aperçu du viseur sur un fond de jeu, tuiles de modèles et sélecteur de branches."""
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QWidget
 
 from . import theme as T
@@ -79,8 +79,8 @@ class Preview(QWidget):
     def _ruler(self, p, r, cx, cy):
         """Graduations tous les 4 px réels, repère 0 au centre du viseur."""
         strip = 20
-        p.fillRect(QRectF(r.x(), r.bottom() - strip, r.width(), strip), QColor(8, 9, 11, 150))
-        p.fillRect(QRectF(r.x(), r.y(), strip, r.height() - strip), QColor(8, 9, 11, 150))
+        p.fillRect(QRectF(r.x(), r.bottom() - strip, r.width(), strip), QColor(8, 9, 11, 70))
+        p.fillRect(QRectF(r.x(), r.y(), strip, r.height() - strip), QColor(8, 9, 11, 70))
         p.setFont(T.mono_font(10))
         step = 4 * self.zoom
         n = 0
@@ -132,12 +132,15 @@ class PresetTile(QWidget):
     """Tuile de modèle : petite vignette du viseur et son nom."""
     clicked = Signal()
 
-    def __init__(self, ch: Crosshair, parent=None):
+    def __init__(self, ch: Crosshair, compact=False, parent=None):
         super().__init__(parent)
         self.ch = ch
-        self.setFixedSize(92, 76)
+        self.compact = compact
+        self.setFixedSize(52, 44) if compact else self.setFixedSize(92, 76)
         self.setCursor(Qt.PointingHandCursor)
         self.setToolTip(f"Appliquer le modèle « {ch.name} »")
+        self._thumb = None            # pixmap du viseur, créé au premier affichage
+        self._thumb_dpr = 0.0
 
     def enterEvent(self, e):
         self.update()
@@ -155,10 +158,23 @@ class PresetTile(QWidget):
         hov = self.underMouse()
         path = QPainterPath()
         path.addRoundedRect(QRectF(0.5, 0.5, self.width() - 1, self.height() - 1), 10, 10)
-        p.fillPath(path, QColor(T.RAISED if hov else T.SURFACE))
-        p.setPen(QPen(QColor(T.TEXT_3 if hov else T.LINE), 1))
-        p.drawPath(path)
-        paint_crosshair(p, self.ch, self.width() / 2, 28, 1)
+        if hov:
+            p.fillPath(path, QColor(T.RAISED))
+            p.setPen(QPen(QColor(T.LINE), 1))
+            p.drawPath(path)
+        dpr = self.devicePixelRatioF()
+        if self._thumb is None or self._thumb_dpr != dpr:
+            self._thumb = QPixmap(int(self.width() * dpr), int(self.height() * dpr))
+            self._thumb.setDevicePixelRatio(dpr)
+            self._thumb.fill(Qt.transparent)
+            tp = QPainter(self._thumb)
+            tp.setRenderHint(QPainter.Antialiasing, True)
+            paint_crosshair(tp, self.ch, self.width() / 2, self.height() / 2 if self.compact else 28, 1)
+            tp.end()
+            self._thumb_dpr = dpr
+        p.drawPixmap(0, 0, self._thumb)
+        if self.compact:
+            return
         p.setPen(QColor(T.TEXT_2))
         p.setFont(T.ui_font(12))
         p.drawText(QRectF(4, 52, self.width() - 8, 18), Qt.AlignCenter, self.ch.name)

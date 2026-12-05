@@ -9,6 +9,10 @@ from .model import Crosshair
 
 def extent(ch: Crosshair) -> int:
     """Demi-largeur (en pixels) du dessin, contour compris : sert à dimensionner l'overlay."""
+    return max(_extent_layer(layer) for layer in ch.all_layers())
+
+
+def _extent_layer(ch: Crosshair) -> int:
     if ch.kind == "image":
         img = QImage(ch.image_path)
         if img.isNull():
@@ -30,16 +34,19 @@ def _shape_path(ch: Crosshair) -> QPainterPath:
     """Forme du viseur centrée sur (0, 0). Les rectangles tombent sur des pixels entiers."""
     t = ch.thickness
     lo = -(t // 2)
+    # Épaisseur impaire : le trait central occupe le pixel [0, 1] ; les branches gauche et haut sont alors
+    # décalées d'un pixel pour que le viseur reste symétrique autour de ce pixel.
+    shift = t % 2
     arms_path = QPainterPath()
     arms_path.setFillRule(Qt.WindingFill)
     if ch.arm_right:
         arms_path.addRect(QRectF(ch.gap, lo, ch.length, t))
     if ch.arm_left:
-        arms_path.addRect(QRectF(-ch.gap - ch.length, lo, ch.length, t))
+        arms_path.addRect(QRectF(shift - ch.gap - ch.length, lo, ch.length, t))
     if ch.arm_bottom:
         arms_path.addRect(QRectF(lo, ch.gap, t, ch.length))
     if ch.arm_top:
-        arms_path.addRect(QRectF(lo, -ch.gap - ch.length, t, ch.length))
+        arms_path.addRect(QRectF(lo, shift - ch.gap - ch.length, t, ch.length))
     if ch.rotation % 360:
         arms_path = QTransform().rotate(ch.rotation).map(arms_path)
     path = QPainterPath()
@@ -67,7 +74,12 @@ def _shape_path(ch: Crosshair) -> QPainterPath:
 
 def paint_crosshair(p: QPainter, ch: Crosshair, cx: float, cy: float, scale: float = 1.0):
     """Dessine le viseur centré en (cx, cy), dans le repère courant du peintre.
-    `scale` agrandit le dessin (aperçu) sans toucher au modèle."""
+    `scale` agrandit le dessin (aperçu) sans toucher au modèle. Les couches s'empilent dans l'ordre."""
+    for layer in ch.all_layers():
+        _paint_layer(p, layer, cx, cy, scale, extent(ch))
+
+
+def _paint_layer(p: QPainter, ch: Crosshair, cx: float, cy: float, scale: float, half: int):
     p.save()
     p.setRenderHint(QPainter.SmoothPixmapTransform, True)
     opacity = max(0, min(100, ch.opacity)) / 100.0
@@ -85,7 +97,7 @@ def paint_crosshair(p: QPainter, ch: Crosshair, cx: float, cy: float, scale: flo
     path = _shape_path(ch)
     # Dessin à pleine opacité dans une couche à part, puis la couche est posée avec l'opacité voulue :
     # sinon le contour transparaîtrait sous le remplissage.
-    side = int(math.ceil(extent(ch) * 2 * scale)) + 4
+    side = int(math.ceil(half * 2 * scale)) + 4
     layer = QImage(side, side, QImage.Format_ARGB32_Premultiplied)
     layer.fill(0)
     lp = QPainter(layer)

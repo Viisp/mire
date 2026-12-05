@@ -48,6 +48,8 @@ class Crosshair:
     # Image personnalisée
     image_path: str = ""
     image_scale: int = 100
+    # Couches supplémentaires (viseurs importés à plusieurs couches) : liste de dictionnaires de Crosshair
+    layers: list = field(default_factory=list)
 
     @staticmethod
     def from_dict(d: dict) -> "Crosshair":
@@ -59,6 +61,11 @@ class Crosshair:
 
     def copy(self) -> "Crosshair":
         return Crosshair.from_dict(self.to_dict())
+
+    def all_layers(self) -> list["Crosshair"]:
+        """Couche principale (sans ses couches) suivie des couches supplémentaires."""
+        main = Crosshair.from_dict({**self.to_dict(), "layers": []})
+        return [main] + [Crosshair.from_dict(d) for d in self.layers]
 
 
 def _p(name, **kw) -> Crosshair:

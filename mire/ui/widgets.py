@@ -1,7 +1,8 @@
 """Composants maison : interrupteur, curseur, contrôle segmenté, sélecteur de couleur, raccourci."""
 from PySide6.QtCore import QEasingCurve, QPointF, QPropertyAnimation, QRectF, QSize, Qt, Signal, Property
 from PySide6.QtGui import QColor, QKeyEvent, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QAbstractButton, QColorDialog, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QWidget
+from PySide6.QtWidgets import (QAbstractButton, QColorDialog, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
+                               QVBoxLayout, QWidget)
 
 from . import theme as T
 from .icons import make_icon
@@ -135,9 +136,9 @@ class Segmented(QWidget):
     """Contrôle segmenté : une option active, surface un cran au-dessus."""
     changed = Signal(int)
 
-    def __init__(self, options, index=0, parent=None):
+    def __init__(self, options, index=0, flat=False, parent=None):
         super().__init__(parent)
-        self.options, self._i = options, index
+        self.options, self._i, self.flat = options, index, flat
         self.setFixedHeight(32)
         self.setCursor(Qt.PointingHandCursor)
         self.setMouseTracking(True)
@@ -175,9 +176,10 @@ class Segmented(QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing, True)
-        p.fillPath(_rr(p, QRectF(self.rect()), 8), QColor(T.SURFACE))
-        p.setPen(QPen(QColor(T.LINE), 1))
-        p.drawRoundedRect(QRectF(0.5, 0.5, self.width() - 1, self.height() - 1), 8, 8)
+        if not self.flat:
+            p.fillPath(_rr(p, QRectF(self.rect()), 8), QColor(T.SURFACE))
+            p.setPen(QPen(QColor(T.LINE), 1))
+            p.drawRoundedRect(QRectF(0.5, 0.5, self.width() - 1, self.height() - 1), 8, 8)
         p.setFont(T.ui_font(13))
         for i, name in enumerate(self.options):
             r = self._cell(i)
@@ -359,7 +361,7 @@ class HotkeyField(QPushButton):
 
 
 def button(text="", icon=None, variant="ghost", parent=None) -> QPushButton:
-    """Bouton aux couleurs du thème. variant : primary (clair sur fond sombre), ghost, quiet."""
+    """Bouton aux couleurs du thème. variant : primary (clair sur fond sombre), ghost, quiet, danger."""
     b = QPushButton(text, parent)
     b.setCursor(Qt.PointingHandCursor)
     b.setFixedHeight(32)
@@ -371,6 +373,10 @@ def button(text="", icon=None, variant="ghost", parent=None) -> QPushButton:
         b.setStyleSheet(f"QPushButton {{ background: {T.TEXT}; color: {T.BG}; border: none; {base} }}"
                         f"QPushButton:hover {{ background: #FFFFFF; }}"
                         f"QPushButton:pressed {{ background: {T.TEXT_2}; }}")
+    elif variant == "danger":
+        b.setStyleSheet(f"QPushButton {{ background: {T.DANGER}; color: #1A0805; border: none; {base} }}"
+                        f"QPushButton:hover {{ background: #EE7A70; }}"
+                        f"QPushButton:pressed {{ background: #C9544B; }}")
     elif variant == "quiet":
         b.setStyleSheet(f"QPushButton {{ background: transparent; color: {T.TEXT_2}; border: none; {base} }}"
                         f"QPushButton:hover {{ background: {T.RAISED}; color: {T.TEXT}; }}"
@@ -445,3 +451,70 @@ class Toggle(QWidget):
         self.switch._pos = 1.0 if v else 0.0
         self.switch.update()
         self.switch.blockSignals(False)
+
+
+class _CollapseHeader(QWidget):
+    clicked = Signal()
+
+    def __init__(self, title, parent=None):
+        super().__init__(parent)
+        self.title, self.open = title, False
+        self.setFixedHeight(44)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setFocusPolicy(Qt.StrongFocus)
+
+    def enterEvent(self, e):
+        self.update()
+
+    def leaveEvent(self, e):
+        self.update()
+
+    def mouseReleaseEvent(self, e):
+        if self.rect().contains(e.position().toPoint()):
+            self.clicked.emit()
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space):
+            self.clicked.emit()
+        else:
+            super().keyPressEvent(e)
+
+    def paintEvent(self, _):
+        from .icons import draw_icon
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, True)
+        p.setPen(QPen(QColor(T.LINE_SOFT), 1))
+        p.drawLine(0, 0, self.width(), 0)
+        hot = self.underMouse() or self.hasFocus()
+        p.setPen(QColor(T.TEXT if (self.open or hot) else T.TEXT_2))
+        p.setFont(T.ui_font(13))
+        p.drawText(QRectF(0, 0, self.width() - 32, self.height()), Qt.AlignVCenter | Qt.AlignLeft, self.title)
+        p.save()
+        p.translate(self.width() - 16, self.height() / 2)
+        p.rotate(0 if self.open else -90)
+        draw_icon(p, "chevron", QRectF(-8, -8, 16, 16), T.TEXT if hot else T.TEXT_3)
+        p.restore()
+
+
+class Collapsible(QWidget):
+    """Section repliable : un titre, un chevron, un contenu. `body` est le layout à remplir."""
+
+    def __init__(self, title, open=False, parent=None):
+        super().__init__(parent)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        self.head = _CollapseHeader(title)
+        self.content = QWidget()
+        self.body = QVBoxLayout(self.content)
+        self.body.setContentsMargins(0, 0, 0, 16)
+        self.body.setSpacing(0)
+        lay.addWidget(self.head)
+        lay.addWidget(self.content)
+        self.head.clicked.connect(lambda: self.set_open(not self.head.open))
+        self.set_open(open)
+
+    def set_open(self, v):
+        self.head.open = v
+        self.content.setVisible(v)
+        self.head.update()
