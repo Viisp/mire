@@ -136,16 +136,17 @@ def convert(models: list, name: str = "Crosshair X") -> Crosshair:
 
 
 def parse_any(text: str, name: str = "Importé") -> Crosshair:
-    """Accepte : lien ou identifiant de partage Crosshair X, modèle JSON / base64, ou code de réticule à points-virgules."""
+    """Accepte : lien ou identifiant de partage Crosshair X, modèle JSON / base64, ou code de réticule à points-virgules.
+    Le résultat est toujours ramené dans les bornes de Mire (un lien partagé vient d'un inconnu)."""
     text = text.strip()
     if not text:
         raise ImportError_("Rien à importer.")
     if ";" in text and "P" in text.split(";"):
         try:
-            return reticle_codes.parse(text, name)
+            found = reticle_codes.parse(text, name)
         except ValueError as e:
             raise ImportError_(f"Code non reconnu : {e}.")
-    link = share_id(text)
-    if link:
-        return convert(fetch_shared(link), f"Partagé {link[:4]}")
-    return convert(decode_model(text), name)
+    else:
+        link = share_id(text)
+        found = convert(fetch_shared(link), f"Partagé {link[:4]}") if link else convert(decode_model(text), name)
+    return Crosshair.from_dict(found.to_dict())

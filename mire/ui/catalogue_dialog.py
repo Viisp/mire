@@ -1,6 +1,5 @@
 """Catalogue : modèles et réticules de joueurs, recherche, import d'un code collé."""
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal
 from PySide6.QtWidgets import (QDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QScrollArea, QVBoxLayout,
                                QWidget)
 
@@ -11,6 +10,26 @@ from .. import catalogue, crosshairx
 from ..model import Crosshair
 
 COLUMNS = 6
+
+
+class _Done(QObject):
+    finished = Signal(object, str)          # (viseur ou None, message d'erreur)
+
+
+class _ImportJob(QRunnable):
+    """Import hors du fil principal : un lien de partage fait une requête réseau (jusqu'à 8 s de délai)."""
+
+    def __init__(self, text: str, done: _Done):
+        super().__init__()
+        self.text, self.done = text, done
+
+    def run(self):
+        try:
+            self.done.finished.emit(crosshairx.parse_any(self.text), "")
+        except crosshairx.ImportError_ as e:
+            self.done.finished.emit(None, str(e))
+        except Exception:
+            self.done.finished.emit(None, "Code non reconnu : colle le lien ou le code en entier.")
 
 
 class CatalogueDialog(QDialog):
@@ -40,6 +59,7 @@ class CatalogueDialog(QDialog):
         lay.addLayout(head)
 
         self.search = QLineEdit()
+        self.search.setStyleSheet(T.LINEEDIT_QSS)
         self.search.setPlaceholderText("Rechercher")
         self.search.textChanged.connect(self._filter)
         lay.addWidget(self.search)
@@ -47,6 +67,7 @@ class CatalogueDialog(QDialog):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        T.style_scroll(scroll)
         body = QWidget()
         self._body = body
         self.grid = QGridLayout(body)
@@ -65,12 +86,13 @@ class CatalogueDialog(QDialog):
         paste = QHBoxLayout()
         paste.setSpacing(8)
         self.code = QLineEdit()
+        self.code.setStyleSheet(T.LINEEDIT_QSS)
         self.code.setPlaceholderText("Coller un lien de partage Crosshair X ou un code de réticule")
         self.code.returnPressed.connect(self._import)
         paste.addWidget(self.code, 1)
-        go = button("Importer", None, "primary")
-        go.clicked.connect(self._import)
-        paste.addWidget(go)
+        self.go = button("Importer", None, "primary")
+        self.go.clicked.connect(self._import)
+        paste.addWidget(self.go)
         lay.addLayout(paste)
         self.error = QLabel("")
         self.error.setStyleSheet(f"color: {T.DANGER}; font-size: 12px;")
@@ -113,6 +135,8 @@ class CatalogueDialog(QDialog):
 
     def reset(self):
         """Rouvre le catalogue à zéro (le dialogue est gardé en mémoire d'une ouverture à l'autre)."""
+        self.go.setEnabled(True)
+        self.go.setText("Importer")
         self.search.clear()
         self.code.clear()
         self.error.hide()
@@ -124,20 +148,20 @@ class CatalogueDialog(QDialog):
 
     def _import(self):
         text = self.code.text().strip()
-        if not text:
+        if not text or not self.go.isEnabled():
             return
-        QGuiApplication.setOverrideCursor(Qt.WaitCursor)      # un lien de partage demande une requête réseau
-        try:
-            ch = crosshairx.parse_any(text)
-        except crosshairx.ImportError_ as e:
-            self.error.setText(str(e))
-            self.error.show()
-            return
-        except (ValueError, KeyError, IndexError):
-            self.error.setText("Code non reconnu : colle le lien ou le code en entier.")
-            self.error.show()
-            return
-        finally:
-            QGuiApplication.restoreOverrideCursor()
+        self.go.setEnabled(False)
+        self.go.setText("Chargement…")
         self.error.hide()
+        self._done = _Done()                       # garde la référence tant que la tâche tourne
+        self._done.finished.connect(self._imported)
+        QThreadPool.globalInstance().start(_ImportJob(text, self._done))
+
+    def _imported(self, ch, message: str):
+        self.go.setEnabled(True)
+        self.go.setText("Importer")
+        if ch is None:
+            self.error.setText(message)
+            self.error.show()
+            return
         self._pick(ch)

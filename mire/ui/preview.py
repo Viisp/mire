@@ -1,5 +1,5 @@
 """Aperçu du viseur sur un fond de jeu, tuiles de modèles et sélecteur de branches."""
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QWidget
 
@@ -54,22 +54,46 @@ class Preview(QWidget):
         self.scene = 0
         self.zoom = 4
         self.setMinimumSize(360, 260)
+        self._cache = {}            # pixmaps du décor, de la règle et du cadre 1:1 ; refaits seulement si leur clé change
+        self._cache_key = None
 
     def set_crosshair(self, ch):
         self.ch = ch
         self.update()
 
+    def _pixmap(self, name, size, draw):
+        """Pixmap du décor / de la règle : redessiné seulement quand la taille, le décor ou le zoom changent."""
+        dpr = self.devicePixelRatioF()
+        key = (self.width(), self.height(), dpr, self.scene, self.zoom)     # clé du widget, pas du pixmap demandé
+        if key != self._cache_key:
+            self._cache.clear()
+            self._cache_key = key
+        pm = self._cache.get(name)
+        if pm is None:
+            pm = QPixmap(int(size.width() * dpr), int(size.height() * dpr))
+            pm.setDevicePixelRatio(dpr)
+            pm.fill(Qt.transparent)
+            pp = QPainter(pm)
+            pp.setRenderHint(QPainter.Antialiasing, True)
+            if name != "inset":                     # coins arrondis du cadre, appliqués une fois pour toutes
+                corners = QPainterPath()
+                corners.addRoundedRect(QRectF(0, 0, size.width(), size.height()), 12, 12)
+                pp.setClipPath(corners)
+            draw(pp)
+            pp.end()
+            self._cache[name] = pm
+        return pm
+
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing, True)
         r = QRectF(self.rect())
-        clip = QPainterPath()
-        clip.addRoundedRect(r, 12, 12)
-        p.setClipPath(clip)
-        paint_scene(p, r, self.scene)
+        p.setClipRect(self.rect())
         cx, cy = r.width() / 2, r.height() / 2
+        size = self.size()
+        p.drawPixmap(0, 0, self._pixmap("scene", size, lambda pp: paint_scene(pp, QRectF(0, 0, size.width(), size.height()), self.scene)))
         paint_crosshair(p, self.ch, round(cx), round(cy), self.zoom)
-        self._ruler(p, r, cx, cy)
+        p.drawPixmap(0, 0, self._pixmap("ruler", size, lambda pp: self._ruler(pp, QRectF(0, 0, size.width(), size.height()), cx, cy)))
         self._inset(p, r)
         p.setClipping(False)
         p.setPen(QPen(QColor(255, 255, 255, 22), 1))
@@ -116,7 +140,8 @@ class Preview(QWidget):
         path = QPainterPath()
         path.addRoundedRect(box, 8, 8)
         p.setClipPath(path)
-        paint_scene(p, QRectF(box.x() - 120, box.y() - 60, 320, 200), self.scene)
+        small = QSize(80, 80)
+        p.drawPixmap(box.topLeft(), self._pixmap("inset", small, lambda pp: paint_scene(pp, QRectF(-120, -60, 320, 200), self.scene)))
         paint_crosshair(p, self.ch, box.center().x(), box.center().y(), 1)
         p.restore()
         p.setPen(QPen(QColor(255, 255, 255, 70), 1))

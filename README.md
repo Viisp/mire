@@ -38,7 +38,20 @@ PyInstaller fabrique le programme autonome, Inno Setup l'emballe dans `installer
 .venv/Scripts/python tools/screenshots.py    # captures de l'interface dans shots/
 ```
 
-Les données (profils, réglages, images importées) sont dans `%APPDATA%\Mire`.
+Les données (profils, réglages, images importées) sont dans `%APPDATA%\Mire`, ainsi que `mire.log` (démarrage, erreurs). Un fichier de configuration abîmé est mis de côté en `config.bad.json` au lieu d'être écrasé.
+
+## Performances
+
+```bash
+.venv/Scripts/python tools/profile.py                       # coût de chaque affichage, des réglages, du catalogue
+.venv/Scripts/python tools/startup_time.py . --cache --runs=8   # du lancement au viseur à l'écran (médiane)
+```
+
+- La fenêtre n'est construite qu'à la première ouverture : un lancement réduit (démarrage avec Windows) n'en paie ni le temps ni la mémoire.
+- Pas de feuille de style globale (elle coûtait ~300 ms à chaque ouverture) : l'interface se dessine par palette et styles locaux.
+- L'aperçu garde en cache le décor, la règle et le cadre 1:1 ; l'overlay ne se redimensionne que par paliers et ne se replace au premier plan que si une fenêtre est passée devant lui.
+- Les images importées sont réduites à 512 px, converties en PNG et lues une seule fois ; les images orphelines sont supprimées.
+- Au repos : 0 % de CPU, mémoire inutilisée rendue à Windows quand la fenêtre est fermée.
 
 ## Limites
 

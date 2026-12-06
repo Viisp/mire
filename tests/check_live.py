@@ -19,13 +19,18 @@ from mire.model import PRESETS, Store
 from mire.ui import theme as T
 
 user32 = ctypes.windll.user32
-VK_F8, VK_F9 = 0x77, 0x78
+VK_F8, VK_F9 = 0x7A, 0x7B      # F11 / F12, avec Ctrl + Alt + Maj
+MODS = (0x11, 0x12, 0x10)
 KEYUP = 0x0002
 
 
 def press(vk):
+    for m in MODS:
+        user32.keybd_event(m, 0, 0, 0)
     user32.keybd_event(vk, 0, 0, 0)
     user32.keybd_event(vk, 0, KEYUP, 0)
+    for m in reversed(MODS):
+        user32.keybd_event(m, 0, KEYUP, 0)
 
 
 def pump(app, seconds=0.4):
@@ -37,10 +42,11 @@ def pump(app, seconds=0.4):
 
 def main():
     app = QApplication(sys.argv)
-    app.setStyleSheet(T.QSS)
+    T.apply_theme(app)
     store = Store()
     store.add(PRESETS[2])
     store.active = 0
+    store.settings.hotkey_toggle, store.settings.hotkey_next = "Ctrl+Alt+Maj+F11", "Ctrl+Alt+Maj+F12"
     ctl = Controller(app, store, with_tray=False)
     pump(app)
     ok = True
@@ -54,17 +60,17 @@ def main():
 
     press(VK_F8)
     pump(app)
-    check("F8 masque le viseur", not ctl.overlay.isVisible() and not store.settings.visible)
+    check("raccourci « afficher » masque le viseur", not ctl.overlay.isVisible() and not store.settings.visible)
     press(VK_F8)
     pump(app)
-    check("F8 le réaffiche", ctl.overlay.isVisible() and store.settings.visible)
+    check("raccourci « afficher » le réaffiche", ctl.overlay.isVisible() and store.settings.visible)
 
     press(VK_F9)
     pump(app)
-    check("F9 passe au profil suivant", store.active == 1)
+    check("raccourci « profil suivant » passe au profil suivant", store.active == 1)
     press(VK_F9)
     pump(app)
-    check("F9 revient au premier", store.active == 0)
+    check("raccourci « profil suivant » revient au premier", store.active == 0)
 
     geo = ctl.overlay.screen_target().geometry()
     cx, cy = geo.x() + geo.width() // 2, geo.y() + geo.height() // 2

@@ -8,6 +8,17 @@ from .widgets import HotkeyField, Row, Toggle
 from ..model import Store
 
 
+class _NoWheelCombo(QComboBox):
+    """Liste déroulante qui laisse la molette faire défiler la page au lieu de changer d'écran."""
+
+    def __init__(self):
+        super().__init__()
+        self.setFocusPolicy(Qt.StrongFocus)
+
+    def wheelEvent(self, e):
+        e.ignore() if not self.hasFocus() else super().wheelEvent(e)
+
+
 def _title(text):
     lab = QLabel(text)
     lab.setStyleSheet(f"color: {T.TEXT_3}; font-size: 12px;")
@@ -61,7 +72,8 @@ class SettingsPage(QWidget):
         col.addSpacing(24)
         col.addWidget(_title("Écran"))
         col.addSpacing(8)
-        self.monitor = QComboBox()
+        self.monitor = _NoWheelCombo()
+        self.monitor.setStyleSheet(T.COMBO_QSS)
         self.monitor.setFixedWidth(260)
         self.monitor.currentIndexChanged.connect(self._monitor)
         col.addWidget(Row("Afficher sur", self.monitor))
@@ -121,7 +133,7 @@ class SettingsPage(QWidget):
 
     def show_hotkey_problems(self, failed: list[str]):
         if failed:
-            self.hk_note.setText("Raccourci déjà utilisé par un autre programme : " + ", ".join(failed))
+            self.hk_note.setText("Raccourci indisponible (déjà utilisé) : " + ", ".join(failed))
             self.hk_note.show()
         else:
             self.hk_note.hide()

@@ -1,10 +1,26 @@
 """Dessin du viseur. Utilisé tel quel par l'overlay et par l'aperçu de l'éditeur."""
 import math
+import os
+from functools import lru_cache
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QTransform
 
 from .model import Crosshair
+
+
+@lru_cache(maxsize=16)
+def _load_image(path: str, mtime: int) -> QImage:
+    return QImage(path)
+
+
+def image_for(path: str) -> QImage | None:
+    """Image du viseur, lue sur le disque une seule fois (et relue si le fichier change)."""
+    try:
+        img = _load_image(path, os.stat(path).st_mtime_ns)
+    except OSError:
+        return None
+    return None if img.isNull() else img
 
 
 def extent(ch: Crosshair) -> int:
@@ -14,8 +30,8 @@ def extent(ch: Crosshair) -> int:
 
 def _extent_layer(ch: Crosshair) -> int:
     if ch.kind == "image":
-        img = QImage(ch.image_path)
-        if img.isNull():
+        img = image_for(ch.image_path)
+        if img is None:
             return 16
         return int(max(img.width(), img.height()) * ch.image_scale / 200) + 2
     r = 0.0
@@ -86,8 +102,8 @@ def _paint_layer(p: QPainter, ch: Crosshair, cx: float, cy: float, scale: float,
     p.setOpacity(p.opacity() * opacity)
 
     if ch.kind == "image":
-        img = QImage(ch.image_path)
-        if not img.isNull():
+        img = image_for(ch.image_path)
+        if img is not None:
             w = img.width() * ch.image_scale / 100.0 * scale
             h = img.height() * ch.image_scale / 100.0 * scale
             p.drawImage(QRectF(cx - w / 2, cy - h / 2, w, h), img)

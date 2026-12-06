@@ -1,6 +1,7 @@
 """Assemblage : fenêtre, overlay, raccourcis, zone de notification."""
 import ctypes
 import logging
+import os
 import sys
 from ctypes import wintypes
 from logging.handlers import RotatingFileHandler
@@ -14,9 +15,7 @@ from .app_shell import make_tray, set_identity, single_instance
 from .model import PRESETS, Store, data_dir
 from .overlay import Overlay
 from .ui import theme as T
-from .ui.confirm import ConfirmDialog
 from .ui.toast import Toast
-from .ui.window import MainWindow
 
 APP_ID = "Tom.Mire"
 log = logging.getLogger("mire")
@@ -45,11 +44,23 @@ def setup_logging():
         sys.stderr = _ToLog()
 
 
+def trim_memory():
+    """Rend à Windows les pages mémoire inutilisées (Qt en garde beaucoup après avoir construit une fenêtre).
+    Elles reviennent à la demande : le viseur, lui, ne touche presque rien."""
+    try:
+        k32 = ctypes.windll.kernel32
+        k32.GetCurrentProcess.restype = ctypes.c_void_p
+        k32.SetProcessWorkingSetSize(ctypes.c_void_p(k32.GetCurrentProcess()), ctypes.c_size_t(-1), ctypes.c_size_t(-1))
+    except Exception:
+        pass
+
+
 class Controller:
     def __init__(self, app: QApplication, store: Store, with_tray: bool = True):
         self.app, self.store = app, store
-        self.overlay = Overlay(store)
-        self.window = MainWindow(store)
+        self.overlay = Overlay(store)           # le viseur d'abord : il doit apparaître le plus vite possible
+        self.window = None                      # la fenêtre n'est construite qu'à la première ouverture
+        self.hk_failed: list[str] = []
         self.toast = Toast()
         self.hk = hotkeys.HotkeyManager()
         app.installNativeEventFilter(self.hk)
@@ -60,22 +71,14 @@ class Controller:
         self._save_timer.setInterval(400)
         self._save_timer.timeout.connect(store.save)
 
-        w = self.window
-        w.editor.changed.connect(self.on_edit)
-        w.settings.changed.connect(self.on_setting)
-        w.sidebar.profileSelected.connect(self.select_profile)
-        w.sidebar.addRequested.connect(self.add_profile)
-        w.sidebar.duplicateRequested.connect(self.duplicate_profile)
-        w.sidebar.deleteRequested.connect(self.delete_profile)
-        w.sidebar.visibilityToggled.connect(self.set_visible)
-        w.catalogueChosen.connect(self.add_from_catalogue)
-        w.closedToTray.connect(self.on_closed_to_tray)
+        app.aboutToQuit.connect(store.save)     # fin de session Windows, arrêt par le système : rien n'est perdu
 
         self.tray = None
         if with_tray:
             icon = str(paths.asset("icon.ico"))
             self.tray = make_tray(app, icon, "Mire", self.show_window, self.quit)
             menu = self.tray.contextMenu()
+            menu.setStyleSheet(T.MENU_QSS)
             self.tray_toggle = QAction("Afficher le viseur", menu)
             self.tray_toggle.setCheckable(True)
             self.tray_toggle.toggled.connect(self.set_visible)
@@ -93,7 +96,27 @@ class Controller:
                  g.width(), g.height(), g.x(), g.y(), store.settings.monitor)
 
     # --- fenêtre ---
+    def ensure_window(self):
+        """Construit la fenêtre au premier besoin : un lancement réduit n'en paie jamais le coût (temps et mémoire),
+        ni même celui d'importer son code."""
+        if self.window is None:
+            from .ui.window import MainWindow
+            w = MainWindow(self.store)
+            w.editor.changed.connect(self.on_edit)
+            w.settings.changed.connect(self.on_setting)
+            w.sidebar.profileSelected.connect(self.select_profile)
+            w.sidebar.addRequested.connect(self.add_profile)
+            w.sidebar.duplicateRequested.connect(self.duplicate_profile)
+            w.sidebar.deleteRequested.connect(self.delete_profile)
+            w.sidebar.visibilityToggled.connect(self.set_visible)
+            w.catalogueChosen.connect(self.add_from_catalogue)
+            w.closedToTray.connect(self.on_closed_to_tray)
+            w.settings.show_hotkey_problems(self.hk_failed)
+            self.window = w
+        return self.window
+
     def show_window(self):
+        self.ensure_window()
         self.window.showNormal()
         self.window.raise_()
         self.window.activateWindow()
@@ -105,6 +128,7 @@ class Controller:
             ctypes.windll.user32.SetWindowPos(hwnd, ctypes.c_void_p(after), 0, 0, 0, 0, flags)
 
     def on_closed_to_tray(self):
+        QTimer.singleShot(1000, trim_memory)
         if self.tray and not self.store.settings.tray_notice_shown:
             self.store.settings.tray_notice_shown = True
             self.save_soon()
@@ -135,18 +159,21 @@ class Controller:
 
     def set_visible(self, v: bool):
         self.store.settings.visible = bool(v)
-        self.window.sidebar.set_visible_state(bool(v))
+        if self.window:
+            self.window.sidebar.set_visible_state(bool(v))
         self._sync_tray()
         self.overlay.refresh()
         self.save_soon()
 
     def on_screens(self, *_):
-        self.window.settings.reload_monitors()
+        if self.window:
+            self.window.settings.reload_monitors()
         self.overlay.refresh()
 
     # --- profils ---
     def _profiles_changed(self):
-        self.window.sync()
+        if self.window:
+            self.window.sync_profile()
         self.overlay.refresh()
         self.save_soon()
 
@@ -161,7 +188,7 @@ class Controller:
     def add_from_catalogue(self, ch):
         self.store.add(ch)
         self._profiles_changed()
-        self.window.show_page(0)
+        self.ensure_window().show_page(0)
 
     def duplicate_profile(self):
         self.store.duplicate(self.store.active)
@@ -170,6 +197,7 @@ class Controller:
     def delete_profile(self):
         if len(self.store.profiles) <= 1:
             return
+        from .ui.confirm import ConfirmDialog
         name = self.store.current.name
         if ConfirmDialog.ask(self.window, "Supprimer ce profil ?",
                              f"« {name} » sera supprimé de la liste. Cette action est définitive.", "Supprimer"):
@@ -179,13 +207,20 @@ class Controller:
     # --- réglages ---
     def register_hotkeys(self):
         self.hk.clear()
-        failed = []
+        failed, taken = [], set()
         for action, key, label in (("toggle", self.store.settings.hotkey_toggle, "afficher / masquer"),
                                    ("next", self.store.settings.hotkey_next, "profil suivant")):
-            if key and not self.hk.register(action, key):
+            if not key:
+                continue
+            if key in taken:                               # même combinaison pour les deux actions
+                failed.append(f"{label} ({key}) : déjà prise par l'autre raccourci")
+            elif not self.hk.register(action, key):
                 failed.append(f"{label} ({key})")
-        self.window.settings.show_hotkey_problems(failed)
-        self.window.sidebar.refresh()
+            taken.add(key)
+        self.hk_failed = failed
+        if self.window:
+            self.window.settings.show_hotkey_problems(failed)
+            self.window.sidebar.refresh()
 
     def on_setting(self, name: str):
         s = self.store.settings
@@ -216,18 +251,18 @@ def run(argv=None) -> int:
     log.info("lancement : %s", " ".join(argv))
     app = QApplication(argv)
     app.setApplicationName("Mire")
-    app.setStyleSheet(T.QSS)
-    app.setFont(T.ui_font(13))
+    T.apply_theme(app)
     set_identity(app, APP_ID, str(paths.asset("icon.ico")))
     app.setQuitOnLastWindowClosed(False)
     holder = {}
-    server = single_instance("Mire-single-instance",
+    server = single_instance(os.environ.get("MIRE_INSTANCE", "Mire-single-instance"),   # variable utile aux tests isolés
                              on_second_launch=lambda: holder["c"].show_window() if "c" in holder else None)
     store = Store()
     ctl = Controller(app, store)
     holder["c"] = ctl
     if not ("--cache" in argv or store.settings.start_hidden):
         ctl.show_window()
+    QTimer.singleShot(2500, trim_memory)
     code = app.exec()
     log.info("arrêt (code %s), profil actif %d", code, store.active)
     del server

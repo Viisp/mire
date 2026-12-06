@@ -18,8 +18,7 @@ from mire.ui.window import MainWindow  # noqa: E402
 
 def main():
     app = QApplication(sys.argv)
-    app.setStyleSheet(T.QSS)
-    app.setFont(T.ui_font(13))
+    T.apply_theme(app)
     store = Store()
     for preset in (PRESETS[2], PRESETS[3], PRESETS[6]):
         store.add(preset)

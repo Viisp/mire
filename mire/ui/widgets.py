@@ -103,7 +103,12 @@ class Slider(QWidget):
         self._drag = False
 
     def wheelEvent(self, e):
-        self.setValue(self._v + (1 if e.angleDelta().y() > 0 else -1), True)
+        # La molette ne règle que le curseur qui a le focus : sinon, faire défiler le panneau déformait les réglages.
+        if self.hasFocus():
+            self.setValue(self._v + (1 if e.angleDelta().y() > 0 else -1), True)
+            e.accept()
+        else:
+            e.ignore()
 
     def keyPressEvent(self, e: QKeyEvent):
         step = {Qt.Key_Left: -1, Qt.Key_Down: -1, Qt.Key_Right: 1, Qt.Key_Up: 1}.get(e.key())

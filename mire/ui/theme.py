@@ -6,7 +6,8 @@ Moment     : l'aperçu du viseur sur un fond de jeu, seul endroit où la couleur
 Signature  : règle graduée en pixels autour de l'aperçu.
 Accent     : vermillon, utilisé rarement (sélection, interrupteur actif).
 """
-from PySide6.QtGui import QColor, QFont, QFontDatabase
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
+from PySide6.QtWidgets import QToolTip
 
 BG = "#151618"
 SURFACE = "#1B1C1F"
@@ -45,32 +46,59 @@ def qc(hex_color: str, alpha: float = 1.0) -> QColor:
     return c
 
 
-QSS = f"""
-* {{ outline: 0; }}
-QWidget {{ background: transparent; color: {TEXT}; font-family: "{UI_FONT}", "{UI_FONT_FALLBACK}"; font-size: 13px; }}
-QMainWindow, #root {{ background: {BG}; }}
-QToolTip {{ background: {RAISED}; color: {TEXT}; border: 1px solid {LINE}; padding: 4px 8px; }}
+def apply_theme(app):
+    """Couleurs par la palette (Fusion), sans feuille de style globale : une QSS d'application force chaque
+    widget, même dessiné à la main, à passer par le moteur de style, et coûtait ~300 ms à chaque ouverture."""
+    app.setStyle("Fusion")
+    pal = QPalette()
+    for role, color in ((QPalette.Window, BG), (QPalette.WindowText, TEXT), (QPalette.Base, SURFACE),
+                        (QPalette.AlternateBase, RAISED), (QPalette.Text, TEXT), (QPalette.Button, SURFACE),
+                        (QPalette.ButtonText, TEXT), (QPalette.BrightText, TEXT), (QPalette.ToolTipBase, RAISED),
+                        (QPalette.ToolTipText, TEXT), (QPalette.Highlight, ACCENT),
+                        (QPalette.HighlightedText, ACCENT_INK), (QPalette.PlaceholderText, TEXT_3),
+                        (QPalette.Link, ACCENT)):
+        pal.setColor(role, QColor(color))
+    for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText):
+        pal.setColor(QPalette.Disabled, role, QColor(TEXT_3))
+    app.setPalette(pal)
+    app.setFont(ui_font(13))
+    QToolTip.setPalette(pal)
+    QToolTip.setFont(ui_font(12))
+
+
+# Styles locaux : appliqués seulement aux widgets qui en ont besoin (champ, liste déroulante, ascenseur, menu).
+LINEEDIT_QSS = f"""
 QLineEdit {{
-    background: {SURFACE}; border: 1px solid {LINE}; border-radius: 8px; padding: 0 12px; min-height: 32px;
+    background: {SURFACE}; color: {TEXT}; border: 1px solid {LINE}; border-radius: 8px; padding: 0 12px; min-height: 32px;
     selection-background-color: {ACCENT}; selection-color: {ACCENT_INK};
 }}
 QLineEdit:focus {{ border-color: {TEXT_3}; }}
-QScrollArea {{ border: none; background: transparent; }}
+"""
+COMBO_QSS = f"""
+QComboBox {{ background: {SURFACE}; color: {TEXT}; border: 1px solid {LINE}; border-radius: 8px; padding: 0 12px; min-height: 32px; }}
+QComboBox:hover {{ border-color: {TEXT_3}; }}
+QComboBox::drop-down {{ border: none; width: 24px; }}
+QComboBox QAbstractItemView {{
+    background: {RAISED}; color: {TEXT}; border: 1px solid {LINE}; selection-background-color: {HOVER};
+    selection-color: {TEXT}; padding: 4px; outline: 0;
+}}
+"""
+SCROLLBAR_QSS = f"""
 QScrollBar:vertical {{ background: transparent; width: 10px; margin: 0; }}
 QScrollBar::handle:vertical {{ background: {LINE}; border-radius: 3px; min-height: 32px; margin: 2px 3px; }}
 QScrollBar::handle:vertical:hover {{ background: {TEXT_3}; }}
 QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page {{ height: 0; background: none; }}
-QComboBox {{
-    background: {SURFACE}; border: 1px solid {LINE}; border-radius: 8px; padding: 0 12px; min-height: 32px;
-}}
-QComboBox:hover {{ border-color: {TEXT_3}; }}
-QComboBox::drop-down {{ border: none; width: 24px; }}
-QComboBox QAbstractItemView {{
-    background: {RAISED}; border: 1px solid {LINE}; selection-background-color: {HOVER};
-    selection-color: {TEXT}; padding: 4px; outline: 0;
-}}
-QMenu {{ background: {RAISED}; border: 1px solid {LINE}; padding: 4px; }}
+"""
+MENU_QSS = f"""
+QMenu {{ background: {RAISED}; color: {TEXT}; border: 1px solid {LINE}; padding: 4px; }}
 QMenu::item {{ padding: 6px 20px 6px 12px; border-radius: 4px; }}
 QMenu::item:selected {{ background: {HOVER}; }}
 QMenu::separator {{ height: 1px; background: {LINE}; margin: 4px 8px; }}
 """
+
+
+def style_scroll(scroll):
+    """Zone défilante sans cadre, avec un ascenseur fin."""
+    from PySide6.QtWidgets import QFrame
+    scroll.setFrameShape(QFrame.NoFrame)
+    scroll.verticalScrollBar().setStyleSheet(SCROLLBAR_QSS)

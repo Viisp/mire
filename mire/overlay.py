@@ -15,6 +15,7 @@ WS_EX_TOOLWINDOW = 0x00000080
 WS_EX_LAYERED = 0x00080000
 WS_EX_NOACTIVATE = 0x08000000
 HWND_TOPMOST = -1
+GW_HWNDPREV = 3
 SWP_NOSIZE, SWP_NOMOVE, SWP_NOACTIVATE, SWP_SHOWWINDOW = 0x0001, 0x0002, 0x0010, 0x0040
 
 _user32 = ctypes.windll.user32
@@ -22,6 +23,8 @@ _user32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
 _user32.GetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int]
 _user32.SetWindowLongPtrW.restype = ctypes.c_ssize_t
 _user32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
+_user32.GetWindow.restype = wintypes.HWND
+_user32.GetWindow.argtypes = [wintypes.HWND, ctypes.c_uint]
 _user32.SetWindowPos.argtypes = [wintypes.HWND, ctypes.c_void_p, ctypes.c_int, ctypes.c_int,
                                  ctypes.c_int, ctypes.c_int, ctypes.c_uint]
 
@@ -39,6 +42,7 @@ class Overlay(QWidget):
         self.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         self.setFocusPolicy(Qt.NoFocus)
         self._dpr = 1.0
+        self._geo = None
         # Les jeux en fenêtré sans bordure reprennent parfois le premier plan : on le reprend régulièrement.
         self._keep_top = QTimer(self)
         self._keep_top.setInterval(1500)
@@ -48,6 +52,8 @@ class Overlay(QWidget):
     # --- état ---
     def screen_target(self):
         screens = QGuiApplication.screens()
+        if not screens:
+            return QGuiApplication.primaryScreen()
         idx = min(max(0, self.store.settings.monitor), len(screens) - 1)
         return screens[idx]
 
@@ -55,14 +61,19 @@ class Overlay(QWidget):
         """Recalcule taille, position et visibilité d'après le profil actif."""
         ch = self.store.current
         screen = self.screen_target()
+        if screen is None:                         # aucun écran (session distante coupée...) : rien à faire
+            return
         self._dpr = dpr = screen.devicePixelRatio()
         geo = screen.geometry()
         side_phys = (extent(ch) + 2) * 2
+        side_phys = -(-side_phys // 16) * 16      # par paliers de 16 px : moins de redimensionnements en réglant
         side = int(-(-side_phys // dpr))          # arrondi au pixel logique supérieur
         side += side % 2                          # pair : le centre tombe sur une frontière de pixel
         x = round(geo.x() + geo.width() / 2 + ch.offset_x / dpr - side / 2)
         y = round(geo.y() + geo.height() / 2 + ch.offset_y / dpr - side / 2)
-        self.setGeometry(x, y, side, side)
+        if self._geo != (x, y, side):               # ne bouge la fenêtre que si elle doit vraiment bouger
+            self.setGeometry(x, y, side, side)
+            self._geo = (x, y, side)
         want = self.store.settings.visible
         if want and not self.isVisible():
             self.show()
@@ -87,9 +98,15 @@ class Overlay(QWidget):
         self._raise_topmost()
 
     def _raise_topmost(self):
-        if self.isVisible():
-            _user32.SetWindowPos(self._hwnd(), ctypes.c_void_p(HWND_TOPMOST), 0, 0, 0, 0,
-                                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW)
+        """Replace le viseur au-dessus du jeu, sauf s'il y est déjà (aucune fenêtre au-dessus de lui) :
+        inutile de forcer un réaffichage toutes les 1,5 s quand rien n'a changé."""
+        if not self.isVisible():
+            return
+        hwnd = self._hwnd()
+        if not _user32.GetWindow(hwnd, GW_HWNDPREV):
+            return
+        _user32.SetWindowPos(hwnd, ctypes.c_void_p(HWND_TOPMOST), 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW)
 
     # --- dessin ---
     def paintEvent(self, _):

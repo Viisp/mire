@@ -107,6 +107,7 @@ class EditorPage(QWidget):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        T.style_scroll(scroll)
         scroll.setFixedWidth(PANEL_W)
         body = QWidget()
         self.col = QVBoxLayout(body)
@@ -152,6 +153,11 @@ class EditorPage(QWidget):
         self.layers_note.setWordWrap(True)
         self.layers_note.setStyleSheet(f"color: {T.TEXT_3}; font-size: 12px; padding-top: 8px;")
         c.addWidget(self.layers_note)
+        self.empty_note = QLabel("Rien ne s'affiche : active une branche, le point central ou le cercle.")
+        self.empty_note.setWordWrap(True)
+        self.empty_note.setStyleSheet(f"color: {T.DANGER}; font-size: 12px; padding-top: 8px;")
+        self.empty_note.hide()
+        c.addWidget(self.empty_note)
         c.addSpacing(16)
 
         # -- dessiné --
@@ -306,6 +312,7 @@ class EditorPage(QWidget):
         self.outline_color.setColor(ch.outline_color)
         n = len(ch.layers)
         self.layers_note.setVisible(n > 0)
+        self.empty_note.setVisible(not self._has_visible_part(ch))
         self.layers_note.setText(f"Ce viseur a {n} couche{'s' if n > 1 else ''} de plus (import). "
                                  "Les réglages ci-dessous modifient la première.")
         self.image_name.setText(ch.image_path.replace("\\", "/").split("/")[-1] if ch.image_path else "Aucune image choisie")
@@ -313,8 +320,15 @@ class EditorPage(QWidget):
         self._refresh_visibility()
         self.preview.set_crosshair(ch)
 
+    @staticmethod
+    def _has_visible_part(ch) -> bool:
+        if ch.kind == "image":
+            return bool(ch.image_path)
+        return any((ch.arm_top, ch.arm_right, ch.arm_bottom, ch.arm_left, ch.dot, ch.ring)) or bool(ch.layers)
+
     def _refresh_visibility(self):
         ch = self.store.current
+        self.empty_note.setVisible(not self._has_visible_part(ch))
         shape = ch.kind == "shape"
         self.shape_box.setVisible(shape)
         self.image_box.setVisible(not shape)
@@ -386,8 +400,14 @@ class EditorPage(QWidget):
 
     def _choose_image(self):
         path, _ = QFileDialog.getOpenFileName(self, "Choisir une image", "", "Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp)")
-        if path:
-            self.store.current.image_path = self.store.import_image(path)
-            self.store.current.kind = "image"
-            self.load()
-            self.changed.emit()
+        if not path:
+            return
+        try:
+            imported = self.store.import_image(path)
+        except (ValueError, OSError):
+            self.image_name.setText("Cette image n'a pas pu être lue.")
+            return
+        self.store.current.image_path = imported
+        self.store.current.kind = "image"
+        self.load()
+        self.changed.emit()

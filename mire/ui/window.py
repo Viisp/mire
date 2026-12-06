@@ -255,11 +255,15 @@ class MainWindow(QMainWindow):
         self.pages.setCurrentIndex(i)
         self.sidebar.set_page(i)
 
-    def sync(self):
-        """Recharge tout depuis le magasin (après un changement de profil ou de réglage)."""
+    def sync_profile(self):
+        """Après un changement de profil : l'éditeur et la liste. Les réglages généraux n'ont pas bougé."""
         self.editor.load()
-        self.settings.load()
         self.sidebar.refresh()
+
+    def sync(self):
+        """Recharge tout depuis le magasin."""
+        self.sync_profile()
+        self.settings.load()
         self.sidebar.set_visible_state(self.store.settings.visible)
 
     def closeEvent(self, e):
