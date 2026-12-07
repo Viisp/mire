@@ -365,31 +365,30 @@ class HotkeyField(QPushButton):
             p.drawText(self.rect().adjusted(12, 0, -8, 0), Qt.AlignVCenter | Qt.AlignLeft, "Aucun")
 
 
-def button(text="", icon=None, variant="ghost", parent=None) -> QPushButton:
-    """Bouton aux couleurs du thème. variant : primary (clair sur fond sombre), ghost, quiet, danger."""
+GLASS_KIND = {"primary": "primary", "ghost": "secondary", "danger": "danger-solid"}
+
+
+def button(text="", icon=None, variant="ghost", parent=None, height=32) -> QPushButton:
+    """Bouton aux couleurs du thème. primary, ghost et danger sont en verre (GlassButton) ; quiet reste un
+    bouton discret (texte seul, sans fond)."""
+    if variant in GLASS_KIND:
+        from .glass import PAD, GlassButton
+        b = GlassButton(text, GLASS_KIND[variant], {"text": T.TEXT, "ink": T.BG, "accent": T.DANGER}, parent)
+        b.setFixedHeight(height + 2 * PAD)           # la marge sert au verre pour gonfler sans être rogné
+        if icon:
+            b.setIcon(make_icon(icon, T.BG if variant in ("primary", "danger") else T.TEXT_2))
+            b.setIconSize(QSize(16, 16))
+        return b
     b = QPushButton(text, parent)
     b.setCursor(Qt.PointingHandCursor)
-    b.setFixedHeight(32)
+    b.setFixedHeight(height)
     if icon:
-        b.setIcon(make_icon(icon, T.TEXT_2 if variant != "primary" else T.BG))
+        b.setIcon(make_icon(icon, T.TEXT_2))
         b.setIconSize(QSize(16, 16))
     base = "border-radius: 8px; padding: 0 12px; font-size: 13px;"
-    if variant == "primary":
-        b.setStyleSheet(f"QPushButton {{ background: {T.TEXT}; color: {T.BG}; border: none; {base} }}"
-                        f"QPushButton:hover {{ background: #FFFFFF; }}"
-                        f"QPushButton:pressed {{ background: {T.TEXT_2}; }}")
-    elif variant == "danger":
-        b.setStyleSheet(f"QPushButton {{ background: {T.DANGER}; color: #1A0805; border: none; {base} }}"
-                        f"QPushButton:hover {{ background: #EE7A70; }}"
-                        f"QPushButton:pressed {{ background: #C9544B; }}")
-    elif variant == "quiet":
-        b.setStyleSheet(f"QPushButton {{ background: transparent; color: {T.TEXT_2}; border: none; {base} }}"
-                        f"QPushButton:hover {{ background: {T.RAISED}; color: {T.TEXT}; }}"
-                        f"QPushButton:pressed {{ background: {T.HOVER}; }}")
-    else:
-        b.setStyleSheet(f"QPushButton {{ background: {T.SURFACE}; color: {T.TEXT}; border: 1px solid {T.LINE}; {base} }}"
-                        f"QPushButton:hover {{ background: {T.RAISED}; border-color: {T.TEXT_3}; }}"
-                        f"QPushButton:pressed {{ background: {T.HOVER}; }}")
+    b.setStyleSheet(f"QPushButton {{ background: transparent; color: {T.TEXT_2}; border: none; {base} }}"
+                    f"QPushButton:hover {{ background: {T.RAISED}; color: {T.TEXT}; }}"
+                    f"QPushButton:pressed {{ background: {T.HOVER}; }}")
     return b
 
 

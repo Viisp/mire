@@ -55,8 +55,7 @@ class EditorPage(QWidget):
                                 f"QLineEdit:focus {{ background: {T.SURFACE}; border-color: {T.TEXT_3}; }}")
         self.name.textEdited.connect(self._rename)
         head.addWidget(self.name, 1)
-        self.edit_btn = button("Modifier le viseur", "sliders", "primary")
-        self.edit_btn.setFixedHeight(36)
+        self.edit_btn = button("Modifier le viseur", "sliders", "primary", height=36)
         self.edit_btn.setMinimumWidth(176)
         self.edit_btn.clicked.connect(self.toggle_panel)
         head.addWidget(self.edit_btn)
@@ -260,7 +259,7 @@ class EditorPage(QWidget):
     def set_panel_open(self, v: bool, animate: bool = True):
         self._anim.stop()
         self.edit_btn.setText("Terminé" if v else "Modifier le viseur")
-        self.edit_btn.setStyleSheet(self._btn_style(v))
+        self.edit_btn.set_kind("secondary" if v else "primary")
         self.edit_btn.setIcon(make_icon("sliders", T.TEXT_2 if v else T.BG))
         if v:
             self.side.show()
@@ -276,15 +275,6 @@ class EditorPage(QWidget):
     def _panel_settled(self):
         if self._anim.endValue() == 0:
             self.side.hide()
-
-    @staticmethod
-    def _btn_style(open_: bool) -> str:
-        base = "border-radius: 8px; padding: 0 16px; font-size: 13px;"
-        if open_:
-            return (f"QPushButton {{ background: {T.SURFACE}; color: {T.TEXT}; border: 1px solid {T.LINE}; {base} }}"
-                    f"QPushButton:hover {{ background: {T.RAISED}; border-color: {T.TEXT_3}; }}")
-        return (f"QPushButton {{ background: {T.TEXT}; color: {T.BG}; border: none; {base} }}"
-                f"QPushButton:hover {{ background: #FFFFFF; }}")
 
     # ------------------------------------------------------------------ lecture / écriture
     def load(self):
