@@ -5,7 +5,7 @@ from PySide6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QVBoxLayou
 
 from . import theme as T
 from .widgets import HotkeyField, Row, Toggle
-from ..model import Store
+from ..model import Store, find_screen, screen_key
 
 
 class _NoWheelCombo(QComboBox):
@@ -119,7 +119,9 @@ class SettingsPage(QWidget):
             if s == QGuiApplication.primaryScreen():
                 name += " · principal"
             self.monitor.addItem(name)
-        self.monitor.setCurrentIndex(min(self.store.settings.monitor, self.monitor.count() - 1))
+        screens = QGuiApplication.screens()
+        chosen = find_screen(screens, self.store.settings)
+        self.monitor.setCurrentIndex(screens.index(chosen) if chosen in screens else 0)
         self.monitor.blockSignals(False)
 
     def load(self):
@@ -144,6 +146,8 @@ class SettingsPage(QWidget):
 
     def _monitor(self, i):
         self.store.settings.monitor = i
+        screens = QGuiApplication.screens()
+        self.store.settings.monitor_key = screen_key(screens[i]) if 0 <= i < len(screens) else ""
         self.changed.emit("monitor")
 
     def _flag(self, key, value):

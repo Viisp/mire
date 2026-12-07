@@ -89,11 +89,31 @@ class Controller:
         app.screenRemoved.connect(self.on_screens)
         app.primaryScreenChanged.connect(self.on_screens)
         self.register_hotkeys()
+        self._check_startup()
+        if not store.settings.monitor_key:          # config d'avant : on retient l'identité de l'écran utilisé
+            from .model import screen_key
+            screen = self.overlay.screen_target()
+            if screen is not None:
+                store.settings.monitor_key = screen_key(screen)
+                self.save_soon()
         self.overlay.refresh()
         g = self.overlay.geometry()
         log.info("démarrage : profil actif %d « %s » (%d profils), visible=%s, overlay %dx%d en %d,%d, écran %d",
                  store.active, store.current.name, len(store.profiles), store.settings.visible,
                  g.width(), g.height(), g.x(), g.y(), store.settings.monitor)
+
+    def _check_startup(self):
+        """« Démarrer avec Windows » doit dire vrai : une réinstallation ou un dossier déplacé peut avoir
+        retiré l'entrée de Windows ou la faire pointer vers un ancien emplacement."""
+        s = self.store.settings
+        try:
+            if s.start_with_windows:
+                startup.set_enabled(True)                  # réécrite à chaque lancement : toujours le bon chemin
+            elif startup.is_enabled():
+                s.start_with_windows = True                # ajoutée ailleurs (installeur) : l'interrupteur le montre
+                self.save_soon()
+        except OSError:
+            log.exception("démarrage avec Windows : vérification impossible")
 
     # --- fenêtre ---
     def ensure_window(self):

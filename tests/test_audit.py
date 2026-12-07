@@ -210,3 +210,28 @@ def test_shared_link_offset_is_bounded():
              "dot": {"diameter": 0, "opacity": 0}, "outline": {"thickness": 0, "opacity": 1}}
     ch = crosshairx.parse_any(json.dumps([model]))
     assert (ch.offset_x, ch.offset_y) == (300, -300)
+
+
+class _FakeScreen:
+    def __init__(self, maker, model, serial, name):
+        self._m, self._mo, self._s, self._n = maker, model, serial, name
+
+    def manufacturer(self): return self._m
+    def model(self): return self._mo
+    def serialNumber(self): return self._s
+    def name(self): return self._n
+
+
+def test_ecran_retrouve_par_son_identite_meme_si_son_numero_change():
+    from mire.model import Settings, find_screen, screen_key
+    dell, lg = _FakeScreen("Dell", "U2720Q", "A1", "\\\\.\\DISPLAY1"), _FakeScreen("LG", "27GL850", "B2", "\\\\.\\DISPLAY2")
+    s = Settings(monitor=1, monitor_key=screen_key(lg))
+    assert find_screen([dell, lg], s) is lg
+    assert find_screen([lg, dell], s) is lg          # Windows a inversé l'ordre
+    assert find_screen([dell], s) is dell            # écran débranché : celui qui reste
+    assert find_screen([], s) is None
+    old = Settings(monitor=1)                        # config d'avant, sans identité : le numéro
+    assert find_screen([dell, lg], old) is lg
+    twin_a, twin_b = _FakeScreen("Dell", "P24", "", "a"), _FakeScreen("Dell", "P24", "", "b")
+    twins = Settings(monitor=1, monitor_key=screen_key(twin_b))
+    assert find_screen([twin_a, twin_b], twins) is twin_b   # deux écrans identiques : le numéro départage

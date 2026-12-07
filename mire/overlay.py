@@ -6,7 +6,7 @@ from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QGuiApplication, QPainter
 from PySide6.QtWidgets import QWidget
 
-from .model import Store
+from .model import Store, find_screen
 from .render import extent, paint_crosshair
 
 GWL_EXSTYLE = -20
@@ -51,11 +51,7 @@ class Overlay(QWidget):
 
     # --- état ---
     def screen_target(self):
-        screens = QGuiApplication.screens()
-        if not screens:
-            return QGuiApplication.primaryScreen()
-        idx = min(max(0, self.store.settings.monitor), len(screens) - 1)
-        return screens[idx]
+        return find_screen(QGuiApplication.screens(), self.store.settings) or QGuiApplication.primaryScreen()
 
     def refresh(self):
         """Recalcule taille, position et visibilité d'après le profil actif."""

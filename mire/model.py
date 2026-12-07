@@ -135,6 +135,7 @@ class Settings:
     hotkey_toggle: str = "F8"
     hotkey_next: str = "F9"
     monitor: int = 0
+    monitor_key: str = ""          # identité de l'écran choisi (fabricant, modèle, n° de série) : son numéro peut changer
     start_with_windows: bool = False
     start_hidden: bool = False
     tray_notice_shown: bool = False
@@ -156,9 +157,29 @@ def _clean_settings(raw) -> "Settings":
                 setattr(s, f.name, max(0, int(v)))
             except (TypeError, ValueError):
                 pass
-        elif isinstance(v, str) and len(v) <= 40:
+        elif isinstance(v, str) and len(v) <= (200 if f.name == "monitor_key" else 40):
             setattr(s, f.name, v)
     return s
+
+
+def screen_key(screen) -> str:
+    """Identité stable d'un écran : Windows peut changer l'ordre (et donc le numéro) des écrans
+    après un redémarrage ou un câble rebranché."""
+    parts = [screen.manufacturer(), screen.model(), screen.serialNumber()]
+    if not any(parts):
+        parts = [screen.name()]
+    return "|".join(p.strip() for p in parts)[:200]
+
+
+def find_screen(screens, settings):
+    """L'écran choisi, retrouvé par son identité ; à défaut par son numéro."""
+    if not screens:
+        return None
+    if settings.monitor_key:
+        same = [i for i, s in enumerate(screens) if screen_key(s) == settings.monitor_key]
+        if same:     # deux écrans identiques sans n° de série : le numéro départage
+            return screens[settings.monitor if settings.monitor in same else same[0]]
+    return screens[min(max(0, settings.monitor), len(screens) - 1)]
 
 
 class Store:
