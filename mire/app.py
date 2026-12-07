@@ -10,12 +10,13 @@ from PySide6.QtCore import QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QApplication
 
-from . import hotkeys, paths, startup
+from . import autoupdate, hotkeys, paths, startup
 from .app_shell import make_tray, set_identity, single_instance
 from .model import PRESETS, Store, data_dir
 from .overlay import Overlay
 from .ui import theme as T
 from .ui.toast import Toast
+from .version import VERSION
 
 APP_ID = "Tom.Mire"
 log = logging.getLogger("mire")
@@ -282,6 +283,13 @@ def run(argv=None) -> int:
     holder["c"] = ctl
     if not ("--cache" in argv or store.settings.start_hidden):
         ctl.show_window()
+    # mise à jour de Mire (rien n'occupe Mire : elle peut s'installer à tout moment)
+    visible = lambda: ctl.window is not None and ctl.window.isVisible()  # noqa: E731
+    upd = autoupdate.Updater(
+        "Mire", "mire", VERSION, auto=lambda: store.settings.auto_update, quit_app=ctl.quit, data_dir=data_dir(),
+        relaunch_args=lambda: "" if visible() else "--cache", parent_window=lambda: ctl.window if visible() else None,
+        log=log.info)
+    upd.start()
     QTimer.singleShot(2500, trim_memory)
     code = app.exec()
     log.info("arrêt (code %s), profil actif %d", code, store.active)

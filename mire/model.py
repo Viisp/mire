@@ -139,6 +139,7 @@ class Settings:
     start_with_windows: bool = False
     start_hidden: bool = False
     tray_notice_shown: bool = False
+    auto_update: bool = False          # mise à jour de Mire : False = demander « Mettre à jour ? », True = toute seule
     keep_on_top_refresh: bool = True
 
 

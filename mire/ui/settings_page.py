@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QVBoxLayou
 from . import theme as T
 from .widgets import HotkeyField, Row, Toggle
 from ..model import Store, find_screen, screen_key
+from ..version import VERSION
 
 
 class _NoWheelCombo(QComboBox):
@@ -100,6 +101,14 @@ class SettingsPage(QWidget):
                                store.settings.keep_on_top_refresh)
         self.keep_top.toggled.connect(lambda v: self._flag("keep_on_top_refresh", v))
         col.addWidget(self.keep_top)
+        col.addSpacing(16)
+        col.addWidget(_rule())
+        col.addSpacing(16)
+        self.auto_update = Toggle("Mettre à jour automatiquement",
+                                  f"Activé : s'installe tout seul. Désactivé : Mire demande d'abord. Version {VERSION}",
+                                  store.settings.auto_update)
+        self.auto_update.toggled.connect(lambda v: self._flag("auto_update", v))
+        col.addWidget(self.auto_update)
 
         col.addSpacing(32)
         note = QLabel("Le viseur s'affiche par-dessus les jeux en fenêtré ou en plein écran sans bordure. "
@@ -131,6 +140,7 @@ class SettingsPage(QWidget):
         self.autostart.setChecked(s.start_with_windows)
         self.hidden.setChecked(s.start_hidden)
         self.keep_top.setChecked(s.keep_on_top_refresh)
+        self.auto_update.setChecked(s.auto_update)
         self.reload_monitors()
 
     def show_hotkey_problems(self, failed: list[str]):
