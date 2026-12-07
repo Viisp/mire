@@ -1,52 +1,54 @@
-"""Compose l'icône finale : le tracé (quatre branches arrondies et un point) vient du logo vectoriel généré
-sur Higgsfield (Recraft, assets/logo-b.svg, repère 2048) ; la tuile est dessinée ici pour avoir des bords
-parfaits, comme pour les autres apps. Écrit assets/icon.png et assets/icon.ico (16 à 256 px)."""
+"""Icône « verre » : la tuile vient d'une génération Higgsfield (gpt_image_2_6, déc. 2026), enregistrée dans
+assets/logo-verre-source.png. On repère la tuile orange sur le fond sombre, on la recadre, puis on rend
+transparents les coins avec une forme arrondie (même marge et même arrondi que les anciennes icônes).
+Écrit le logo PNG (1024 px) et l'icône Windows (16 à 256 px)."""
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
 
-OUT_DIR = Path(__file__).resolve().parent.parent / "assets"
-OUT = 2048
-TILE, PAPER = "#F2542D", "#F5F1EA"   # vermillon et papier : mêmes couleurs que les autres apps
-
-# Cotes relevées dans logo-b.svg (repère 2048) : barres de 200 de large, point de rayon 104
-BARS = [  # (x0, y0, x1, y1)
-    (924, 164, 1124, 812), (924, 1236, 1124, 1884),
-    (164, 924, 816, 1124), (1228, 924, 1880, 1124),
-]
-DOT = (1024, 1024, 104)
+ASSETS = Path(__file__).resolve().parent.parent / "assets"
+SOURCE = ASSETS / "logo-verre-source.png"
+PNG_NAME, ICO_NAME = "icon.png", "icon.ico"
+N = 1024
 
 
-def glyph() -> Image.Image:
-    """Tracé crème sur fond transparent, recadré au plus juste, dessiné à 2x pour lisser les bords."""
-    k = 2
-    img = Image.new("L", (OUT * k, OUT * k), 0)
-    d = ImageDraw.Draw(img)
-    for x0, y0, x1, y1 in BARS:
-        d.rounded_rectangle([x0 * k, y0 * k, x1 * k, y1 * k], radius=100 * k, fill=255)
-    cx, cy, r = DOT
-    d.ellipse([(cx - r) * k, (cy - r) * k, (cx + r) * k, (cy + r) * k], fill=255)
-    img = img.resize((OUT, OUT), Image.LANCZOS)
-    return img.crop(img.getbbox())
+def tile_box(img):
+    """Cadre de la tuile : lignes et colonnes où l'orange occupe au moins la moitié de la largeur maximale
+    (écarte le halo et l'ombre sous la tuile)."""
+    a = np.asarray(img).astype(np.int16)
+    orange = (a[..., 0] > 150) & (a[..., 0] - a[..., 2] > 70)
+    cols, rows = orange.sum(axis=0), orange.sum(axis=1)
+    xs = np.nonzero(cols > 0.5 * cols.max())[0]
+    ys = np.nonzero(rows > 0.5 * rows.max())[0]
+    return xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
 
 
 def main():
-    tile = Image.new("RGBA", (OUT, OUT), (0, 0, 0, 0))
-    m = int(OUT * 0.04)
-    ImageDraw.Draw(tile).rounded_rectangle([m, m, OUT - m, OUT - m], radius=int(OUT * 0.215), fill=TILE)
-    g = glyph()
-    s = OUT * 0.56 / g.width
-    g = g.resize((int(g.width * s), int(g.height * s)), Image.LANCZOS)
-    ink = Image.new("RGBA", g.size, PAPER)
-    ink.putalpha(g)
-    tile.alpha_composite(ink, ((OUT - g.width) // 2, (OUT - g.height) // 2))
+    src = Image.open(SOURCE).convert("RGB")
+    x0, y0, x1, y1 = tile_box(src)
+    side = max(x1 - x0, y1 - y0)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    inset = side * 0.012                                     # on rogne un peu le bord sombre de la tuile
+    box = (cx - side / 2 + inset, cy - side / 2 + inset, cx + side / 2 - inset, cy + side / 2 - inset)
+    margin = int(N * 0.04)
+    inner = N - 2 * margin
+    tile = src.resize((inner, inner), Image.LANCZOS, box=box)
 
-    OUT_DIR.mkdir(exist_ok=True)
-    big = tile.resize((1024, 1024), Image.LANCZOS)
-    big.save(OUT_DIR / "icon.png")
-    sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256]
-    big.save(OUT_DIR / "icon.ico", sizes=[(s_, s_) for s_ in sizes])
-    print("icône écrite dans", OUT_DIR)
+    k = 4                                                    # masque dessiné en grand puis réduit : bords lisses
+    mask = Image.new("L", (inner * k, inner * k), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, inner * k - 1, inner * k - 1], radius=int(N * 0.215 * k), fill=255)
+    mask = mask.resize((inner, inner), Image.LANCZOS)
+
+    out = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    piece = tile.convert("RGBA")
+    piece.putalpha(mask)
+    out.alpha_composite(piece, (margin, margin))
+
+    out.save(ASSETS / PNG_NAME)
+    small = out.filter(ImageFilter.UnsharpMask(radius=1, percent=40, threshold=2))
+    small.save(ASSETS / ICO_NAME, sizes=[(s, s) for s in (16, 20, 24, 32, 40, 48, 64, 128, 256)])
+    print("icône écrite :", ASSETS / PNG_NAME, ASSETS / ICO_NAME)
 
 
 if __name__ == "__main__":
