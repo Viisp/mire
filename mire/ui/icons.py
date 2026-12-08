@@ -26,7 +26,7 @@ def draw_icon(p: QPainter, name: str, rect: QRectF, color: str):
     elif name == "sliders":
         for y, x in ((4, 5), (8, 11), (12, 7)):
             p.drawLine(QPointF(2, y), QPointF(14, y))
-            p.setBrush(QColor("#1B1C1F"))
+            p.setBrush(QColor("#1A1A1A"))
             p.drawEllipse(QPointF(x, y), 1.8, 1.8)
             p.setBrush(Qt.NoBrush)
     elif name == "plus":

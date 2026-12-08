@@ -9,17 +9,17 @@ Accent     : vermillon, utilisé rarement (sélection, interrupteur actif).
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
 from PySide6.QtWidgets import QToolTip
 
-BG = "#151618"
-SURFACE = "#1B1C1F"
-RAISED = "#222428"
-HOVER = "#2A2C31"
-LINE = "#2C2E33"
-LINE_SOFT = "#232529"
-TEXT = "#E7E8EA"
-TEXT_2 = "#A0A4AB"
-TEXT_3 = "#6F737B"
-ACCENT = "#F2693F"
-ACCENT_INK = "#1C0A04"
+BG = "#141414"
+SURFACE = "#1A1A1A"
+RAISED = "#232323"
+HOVER = "#2B2B2B"
+LINE = "#2A2A2A"
+LINE_SOFT = "#202020"
+TEXT = "#ECECEC"
+TEXT_2 = "#A3A3A3"
+TEXT_3 = "#707070"
+ACCENT = "#F2542D"
+ACCENT_INK = "#141414"
 DANGER = "#E5645A"
 
 UI_FONT = "Segoe UI Variable Text"
