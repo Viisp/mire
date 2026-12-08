@@ -41,7 +41,7 @@ class NavItem(QWidget):
         r = QRectF(self.rect())
         if self.active or self.underMouse():
             p.setPen(Qt.NoPen)
-            p.setBrush(QColor(T.RAISED if self.active else T.SURFACE))
+            p.setBrush(QColor(T.RAISED if self.active else T.SIDE))
             p.drawRoundedRect(r, 8, 8)
         color = T.TEXT if self.active else T.TEXT_2
         draw_icon(p, self.icon, QRectF(12, 10, 16, 16), color)
@@ -95,7 +95,7 @@ class ProfileList(QWidget):
             active = i == self.store.active
             if active or i == self._hover:
                 p.setPen(Qt.NoPen)
-                p.setBrush(QColor(T.RAISED if active else T.SURFACE))
+                p.setBrush(QColor(T.RAISED if active else T.SIDE))
                 p.drawRoundedRect(r, 8, 8)
             p.setPen(QPen(QColor(255, 255, 255, 40), 1))
             p.setBrush(QColor(ch.color if ch.kind == "shape" else T.TEXT_3))
@@ -120,7 +120,7 @@ class Sidebar(QWidget):
         self.setFixedWidth(240)
         self.setObjectName("sidebar")
         self.setAttribute(Qt.WA_StyledBackground, True)
-        self.setStyleSheet(f"QWidget#sidebar {{ background: {T.SURFACE}; border-right: 1px solid {T.LINE_SOFT}; }}")
+        self.setStyleSheet(f"QWidget#sidebar {{ background: {T.SIDE}; border-right: 1px solid {T.LINE}; }}")
         lay = QVBoxLayout(self)
         lay.setContentsMargins(16, 20, 16, 16)
         lay.setSpacing(0)
@@ -211,6 +211,18 @@ class Sidebar(QWidget):
         self.btn_del.setEnabled(len(self.store.profiles) > 1)
 
 
+def _dark_titlebar(hwnd):
+    """Barre de titre de la même couleur que le fond (Windows 11), comme les autres apps."""
+    try:
+        import ctypes
+        dwm = ctypes.windll.dwmapi
+        dwm.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(ctypes.c_int(1)), 4)
+        for attr, rgb in ((35, 0x141414), (34, 0x141414), (36, 0xECECEC)):
+            dwm.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(ctypes.c_int(rgb)), 4)
+    except Exception:
+        pass
+
+
 class MainWindow(QMainWindow):
     closedToTray = Signal()
     catalogueChosen = Signal(object)
@@ -241,6 +253,7 @@ class MainWindow(QMainWindow):
         self.sidebar.catalogueRequested.connect(self.open_catalogue)
         self.editor.nameChanged.connect(lambda _: self.sidebar.refresh())
         self.editor.changed.connect(self.sidebar.profiles.update)
+        _dark_titlebar(int(self.winId()))
 
     def open_catalogue(self):
         if self._catalogue is None:

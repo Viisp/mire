@@ -10,6 +10,7 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
 from PySide6.QtWidgets import QToolTip
 
 BG = "#141414"
+SIDE = "#0F0F0F"
 SURFACE = "#1A1A1A"
 RAISED = "#232323"
 HOVER = "#2B2B2B"
