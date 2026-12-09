@@ -45,22 +45,21 @@ class Switch(QAbstractButton):
     pos_ = Property(float, get_pos, set_pos)
 
     def paintEvent(self, _):
+        # interrupteur façon Geist (référence de Tom) : piste pilule, rond clair avec une ombre fine
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing, True)
-        off, on = QColor(T.HOVER), QColor(T.ACCENT)
-        t = self._pos
-        track = QColor(int(off.red() + (on.red() - off.red()) * t),
-                       int(off.green() + (on.green() - off.green()) * t),
-                       int(off.blue() + (on.blue() - off.blue()) * t))
-        p.fillPath(_rr(p, QRectF(0, 0, 36, 20), 10), track)
-        knob = QColor(T.ACCENT_INK) if t > 0.5 else QColor(T.TEXT_2)
-        p.setBrush(knob)
+        w, h, t = self.width(), self.height(), self._pos
+        off, on = QColor("#0a0a0a"), QColor(T.ACCENT)
+        p.setBrush(QColor(*(int(off.getRgb()[i] + (on.getRgb()[i] - off.getRgb()[i]) * t) for i in range(3))))
+        p.setPen(QPen(QColor(255, 255, 255, 60 if self.hasFocus() else 36), 1))
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), (h - 1) / 2, (h - 1) / 2)
+        d = h - 2
+        x = 1 + (w - d - 2) * t
         p.setPen(Qt.NoPen)
-        p.drawEllipse(QPointF(10 + 16 * t, 10), 6.5, 6.5)
-        if self.hasFocus():
-            p.setBrush(Qt.NoBrush)
-            p.setPen(QPen(QColor(T.TEXT_3), 1))
-            p.drawRoundedRect(QRectF(0.5, 0.5, 35, 19), 9.5, 9.5)
+        p.setBrush(QColor(0, 0, 0, 70))
+        p.drawEllipse(QRectF(x - 0.5, 1.5, d + 1, d + 1))
+        p.setBrush(QColor("#ededed"))
+        p.drawEllipse(QRectF(x, 1, d, d))
 
 
 class Slider(QWidget):
