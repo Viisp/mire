@@ -21,7 +21,7 @@ class _IconTile(QWidget):
         p.setRenderHint(QPainter.Antialiasing, True)
         p.setBrush(QColor(T.RAISED))
         p.setPen(QPen(QColor(T.LINE), 1))
-        p.drawRoundedRect(QRectF(0.5, 0.5, 43, 43), 12, 12)
+        p.drawRoundedRect(QRectF(0.5, 0.5, 43, 43), 6, 6)
         draw_icon(p, self.icon, QRectF(12, 12, 20, 20), self.color)
 
 

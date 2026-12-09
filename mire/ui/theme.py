@@ -70,13 +70,13 @@ def apply_theme(app):
 # Styles locaux : appliqués seulement aux widgets qui en ont besoin (champ, liste déroulante, ascenseur, menu).
 LINEEDIT_QSS = f"""
 QLineEdit {{
-    background: {SURFACE}; color: {TEXT}; border: 1px solid {LINE}; border-radius: 8px; padding: 0 12px; min-height: 32px;
+    background: {SURFACE}; color: {TEXT}; border: 1px solid {LINE}; border-radius: 4px; padding: 0 12px; min-height: 32px;
     selection-background-color: {ACCENT}; selection-color: {ACCENT_INK};
 }}
 QLineEdit:focus {{ border-color: {TEXT_3}; }}
 """
 COMBO_QSS = f"""
-QComboBox {{ background: {SURFACE}; color: {TEXT}; border: 1px solid {LINE}; border-radius: 8px; padding: 0 12px; min-height: 32px; }}
+QComboBox {{ background: {SURFACE}; color: {TEXT}; border: 1px solid {LINE}; border-radius: 4px; padding: 0 12px; min-height: 32px; }}
 QComboBox:hover {{ border-color: {TEXT_3}; }}
 QComboBox::drop-down {{ border: none; width: 24px; }}
 QComboBox QAbstractItemView {{

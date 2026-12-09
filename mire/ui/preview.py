@@ -77,7 +77,7 @@ class Preview(QWidget):
             pp.setRenderHint(QPainter.Antialiasing, True)
             if name != "inset":                     # coins arrondis du cadre, appliqués une fois pour toutes
                 corners = QPainterPath()
-                corners.addRoundedRect(QRectF(0, 0, size.width(), size.height()), 12, 12)
+                corners.addRoundedRect(QRectF(0, 0, size.width(), size.height()), 6, 6)
                 pp.setClipPath(corners)
             draw(pp)
             pp.end()
@@ -98,7 +98,7 @@ class Preview(QWidget):
         p.setClipping(False)
         p.setPen(QPen(QColor(255, 255, 255, 22), 1))
         p.setBrush(Qt.NoBrush)
-        p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 12, 12)
+        p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 6, 6)
 
     def _ruler(self, p, r, cx, cy):
         """Graduations tous les 4 px réels, repère 0 au centre du viseur."""
@@ -138,7 +138,7 @@ class Preview(QWidget):
         box = QRectF(r.right() - 92, r.y() + 12, 80, 80)
         p.save()
         path = QPainterPath()
-        path.addRoundedRect(box, 8, 8)
+        path.addRoundedRect(box, 4, 4)
         p.setClipPath(path)
         small = QSize(80, 80)
         p.drawPixmap(box.topLeft(), self._pixmap("inset", small, lambda pp: paint_scene(pp, QRectF(-120, -60, 320, 200), self.scene)))
@@ -146,7 +146,7 @@ class Preview(QWidget):
         p.restore()
         p.setPen(QPen(QColor(255, 255, 255, 70), 1))
         p.setBrush(Qt.NoBrush)
-        p.drawRoundedRect(box, 8, 8)
+        p.drawRoundedRect(box, 4, 4)
         p.setFont(T.mono_font(10))
         p.setPen(QColor(255, 255, 255, 210))
         p.fillRect(QRectF(box.x() + 6, box.bottom() - 18, 38, 13), QColor(8, 9, 11, 170))
@@ -182,7 +182,7 @@ class PresetTile(QWidget):
         p.setRenderHint(QPainter.Antialiasing, True)
         hov = self.underMouse()
         path = QPainterPath()
-        path.addRoundedRect(QRectF(0.5, 0.5, self.width() - 1, self.height() - 1), 10, 10)
+        path.addRoundedRect(QRectF(0.5, 0.5, self.width() - 1, self.height() - 1), 5, 5)
         if hov:
             p.fillPath(path, QColor(T.RAISED))
             p.setPen(QPen(QColor(T.LINE), 1))

@@ -184,7 +184,7 @@ class Segmented(QWidget):
         if not self.flat:
             p.fillPath(_rr(p, QRectF(self.rect()), 8), QColor(T.SURFACE))
             p.setPen(QPen(QColor(T.LINE), 1))
-            p.drawRoundedRect(QRectF(0.5, 0.5, self.width() - 1, self.height() - 1), 8, 8)
+            p.drawRoundedRect(QRectF(0.5, 0.5, self.width() - 1, self.height() - 1), 4, 4)
         p.setFont(T.ui_font(13))
         for i, name in enumerate(self.options):
             r = self._cell(i)
@@ -230,7 +230,7 @@ class ColorSwatch(QPushButton):
         hov = self.underMouse()
         p.fillPath(_rr(p, QRectF(self.rect()), 8), QColor(T.RAISED if hov else T.SURFACE))
         p.setPen(QPen(QColor(T.TEXT_3 if hov else T.LINE), 1))
-        p.drawRoundedRect(QRectF(0.5, 0.5, self.width() - 1, self.height() - 1), 8, 8)
+        p.drawRoundedRect(QRectF(0.5, 0.5, self.width() - 1, self.height() - 1), 4, 4)
         p.setPen(QPen(QColor(255, 255, 255, 40), 1))
         p.setBrush(QColor(self._c))
         p.drawRoundedRect(QRectF(8.5, 8.5, 15, 15), 4, 4)
@@ -350,7 +350,7 @@ class HotkeyField(QPushButton):
         hov = self.underMouse() or self._listening
         p.fillPath(_rr(p, QRectF(self.rect()), 8), QColor(T.RAISED if hov else T.SURFACE))
         p.setPen(QPen(QColor(T.ACCENT if self._listening else (T.TEXT_3 if hov else T.LINE)), 1))
-        p.drawRoundedRect(QRectF(0.5, 0.5, self.width() - 1, self.height() - 1), 8, 8)
+        p.drawRoundedRect(QRectF(0.5, 0.5, self.width() - 1, self.height() - 1), 4, 4)
         if self._listening:
             p.setPen(QColor(T.ACCENT))
             p.setFont(T.ui_font(13))
@@ -385,7 +385,7 @@ def button(text="", icon=None, variant="ghost", parent=None, height=32) -> QPush
     if icon:
         b.setIcon(make_icon(icon, T.TEXT_2))
         b.setIconSize(QSize(16, 16))
-    base = "border-radius: 8px; padding: 0 12px; font-size: 13px;"
+    base = "border-radius: 4px; padding: 0 12px; font-size: 13px;"
     b.setStyleSheet(f"QPushButton {{ background: transparent; color: {T.TEXT_2}; border: none; {base} }}"
                     f"QPushButton:hover {{ background: {T.RAISED}; color: {T.TEXT}; }}"
                     f"QPushButton:pressed {{ background: {T.HOVER}; }}")

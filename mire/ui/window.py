@@ -42,7 +42,7 @@ class NavItem(QWidget):
         if self.active or self.underMouse():
             p.setPen(Qt.NoPen)
             p.setBrush(QColor(T.RAISED if self.active else T.SIDE))
-            p.drawRoundedRect(r, 8, 8)
+            p.drawRoundedRect(r, 4, 4)
         color = T.TEXT if self.active else T.TEXT_2
         draw_icon(p, self.icon, QRectF(12, 10, 16, 16), color)
         p.setPen(QColor(color))
@@ -96,7 +96,7 @@ class ProfileList(QWidget):
             if active or i == self._hover:
                 p.setPen(Qt.NoPen)
                 p.setBrush(QColor(T.RAISED if active else T.SIDE))
-                p.drawRoundedRect(r, 8, 8)
+                p.drawRoundedRect(r, 4, 4)
             p.setPen(QPen(QColor(255, 255, 255, 40), 1))
             p.setBrush(QColor(ch.color if ch.kind == "shape" else T.TEXT_3))
             p.drawEllipse(QRectF(r.x() + 14, r.center().y() - 4, 8, 8))
@@ -178,7 +178,7 @@ class Sidebar(QWidget):
         card = QWidget()
         card.setObjectName("card")
         card.setAttribute(Qt.WA_StyledBackground, True)
-        card.setStyleSheet(f"QWidget#card {{ background: {T.RAISED}; border: none; border-radius: 12px; }}")
+        card.setStyleSheet(f"QWidget#card {{ background: {T.RAISED}; border: none; border-radius: 6px; }}")
         cl = QVBoxLayout(card)
         cl.setContentsMargins(14, 12, 14, 12)
         cl.setSpacing(8)

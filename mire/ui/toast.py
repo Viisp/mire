@@ -35,7 +35,7 @@ class Toast(QWidget):
         r = QRectF(0.5, 0.5, self.width() - 1, self.height() - 1)
         p.setBrush(QColor(21, 22, 24, 235))
         p.setPen(QPen(QColor(255, 255, 255, 30), 1))
-        p.drawRoundedRect(r, 10, 10)
+        p.drawRoundedRect(r, 5, 5)
         p.setPen(QColor(T.TEXT))
         p.setFont(T.ui_font(13))
         p.drawText(r, Qt.AlignCenter, self.text)
