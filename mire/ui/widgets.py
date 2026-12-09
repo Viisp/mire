@@ -289,25 +289,42 @@ class HotkeyField(QPushButton):
         self._listening = False
         self.setCursor(Qt.PointingHandCursor)
         self.setFixedHeight(32)
-        self.setMinimumWidth(180)
         self.setFocusPolicy(Qt.StrongFocus)
         self.clicked.connect(self._listen)
+        self._fit()
+
+    def _fit(self):
+        """La case prend la taille de ce qu'elle montre (touches, « Aucun » ou la consigne), pas plus."""
+        from PySide6.QtGui import QFontMetrics
+        if self._listening:
+            w = QFontMetrics(T.ui_font(13)).horizontalAdvance("Appuie sur les touches") + 24
+        else:
+            keys = split_keys(self._text)
+            if keys:
+                fm = QFontMetrics(T.mono_font(12))
+                w = 8 + sum(max(24, fm.horizontalAdvance(k) + 16) + 4 for k in keys) + 4
+            else:
+                w = QFontMetrics(T.ui_font(13)).horizontalAdvance("Aucun") + 24
+        self.setFixedWidth(max(48, int(w)))
 
     def text_value(self):
         return self._text
 
     def setValue(self, t):
         self._text = t
+        self._fit()
         self.update()
 
     def _listen(self):
         self._listening = True
         self.grabKeyboard()
+        self._fit()
         self.update()
 
     def _stop(self):
         self._listening = False
         self.releaseKeyboard()
+        self._fit()
         self.update()
 
     def focusOutEvent(self, e):
