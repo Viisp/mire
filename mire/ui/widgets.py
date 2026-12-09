@@ -147,6 +147,19 @@ class Segmented(QWidget):
         self.setCursor(Qt.PointingHandCursor)
         self.setMouseTracking(True)
         self._hover = -1
+        self._x = float(index)            # position du fond, en nombre de cases
+        self._anim = QPropertyAnimation(self, b"thumb", self)
+        self._anim.setDuration(180)
+        self._anim.setEasingCurve(QEasingCurve.OutCubic)
+
+    def _get_x(self):
+        return self._x
+
+    def _set_x(self, v):
+        self._x = v
+        self.update()
+
+    thumb = Property(float, _get_x, _set_x)
 
     def index(self):
         return self._i
@@ -154,6 +167,13 @@ class Segmented(QWidget):
     def setIndex(self, i, emit=False):
         if i != self._i:
             self._i = i
+            self._anim.stop()
+            if self.isVisible():
+                self._anim.setStartValue(self._x)
+                self._anim.setEndValue(float(i))
+                self._anim.start()
+            else:
+                self._x = float(i)
             self.update()
             if emit:
                 self.changed.emit(i)
@@ -185,14 +205,15 @@ class Segmented(QWidget):
             p.setPen(QPen(QColor(T.LINE), 1))
             p.drawRoundedRect(QRectF(0.5, 0.5, self.width() - 1, self.height() - 1), 4, 4)
         p.setFont(T.ui_font(13))
+        w = (self.width() - 4) / len(self.options)
+        p.fillPath(_rr(p, QRectF(2 + self._x * w, 2, w, self.height() - 4), 4), QColor(T.HOVER))
         for i, name in enumerate(self.options):
             r = self._cell(i)
             if i == self._i:
-                p.fillPath(_rr(p, r, 6), QColor(T.HOVER))
                 p.setPen(QColor(T.TEXT))
             else:
                 if i == self._hover:
-                    p.fillPath(_rr(p, r, 6), QColor(T.RAISED))
+                    p.fillPath(_rr(p, r, 4), QColor(T.RAISED))
                 p.setPen(QColor(T.TEXT_2))
             p.drawText(r, Qt.AlignCenter, name)
 
@@ -456,14 +477,11 @@ class Toggle(QWidget):
         t = QLabel(title)
         col.addWidget(t)
         if hint:
-            h = QLabel(hint)
-            h.setWordWrap(True)
-            h.setStyleSheet(f"color: {T.TEXT_3}; font-size: 12px;")
-            col.addWidget(h)
+            self.setToolTip(hint)      # explication au survol plutôt qu'un pavé sous chaque option
         lay.addLayout(col, 1)
         self.switch = Switch(checked)
         self.switch.toggled.connect(self.toggled)
-        lay.addWidget(self.switch, 0, Qt.AlignTop)
+        lay.addWidget(self.switch, 0, Qt.AlignVCenter)
 
     def setChecked(self, v):
         self.switch.blockSignals(True)
