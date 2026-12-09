@@ -181,7 +181,7 @@ class Segmented(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing, True)
         if not self.flat:
-            p.fillPath(_rr(p, QRectF(self.rect()), 8), QColor(T.SURFACE))
+            p.fillPath(_rr(p, QRectF(self.rect()), 4), QColor(T.SURFACE))
             p.setPen(QPen(QColor(T.LINE), 1))
             p.drawRoundedRect(QRectF(0.5, 0.5, self.width() - 1, self.height() - 1), 4, 4)
         p.setFont(T.ui_font(13))
@@ -227,7 +227,7 @@ class ColorSwatch(QPushButton):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing, True)
         hov = self.underMouse()
-        p.fillPath(_rr(p, QRectF(self.rect()), 8), QColor(T.RAISED if hov else T.SURFACE))
+        p.fillPath(_rr(p, QRectF(self.rect()), 4), QColor(T.RAISED if hov else T.SURFACE))
         p.setPen(QPen(QColor(T.TEXT_3 if hov else T.LINE), 1))
         p.drawRoundedRect(QRectF(0.5, 0.5, self.width() - 1, self.height() - 1), 4, 4)
         p.setPen(QPen(QColor(255, 255, 255, 40), 1))
@@ -349,7 +349,7 @@ class HotkeyField(QPushButton):
         hov = self.underMouse() or self._listening
         p.fillPath(_rr(p, QRectF(self.rect()), 8), QColor(T.RAISED if hov else T.SURFACE))
         p.setPen(QPen(QColor(T.ACCENT if self._listening else (T.TEXT_3 if hov else T.LINE)), 1))
-        p.drawRoundedRect(QRectF(0.5, 0.5, self.width() - 1, self.height() - 1), 4, 4)
+        p.drawRoundedRect(QRectF(0.5, 0.5, self.width() - 1, self.height() - 1), 8, 8)
         if self._listening:
             p.setPen(QColor(T.ACCENT))
             p.setFont(T.ui_font(13))
